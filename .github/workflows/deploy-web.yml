@@ -1,0 +1,84 @@
+name: Deploy Web to Production
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/shared/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch:
+
+permissions:
+  id-token: write # Required for keyless AWS IAM OIDC authentication
+  contents: read
+
+concurrency:
+  group: deploy-web-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy to bowspirittech.com
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check web app
+        run: npm run lint --workspace=apps/web
+
+      - name: Build web app with live AWS Cognito config
+        env:
+          VITE_AWS_REGION: ${{ vars.AWS_REGION }}
+          VITE_COGNITO_USER_POOL_ID: ${{ vars.COGNITO_USER_POOL_ID }}
+          VITE_COGNITO_CLIENT_ID: ${{ vars.COGNITO_CLIENT_ID }}
+          VITE_AUTH_CHECK_URL: ${{ vars.AUTH_CHECK_URL }}
+          VITE_GAME_API_URL: ${{ vars.GAME_API_URL }}
+        run: npm run build --workspace=apps/web
+
+      - name: Assume AWS deploy role via OIDC (no static keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: bowspirit-web-deploy
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Sync hashed assets to S3 (1-year immutable cache)
+        run: |
+          aws s3 sync apps/web/dist "s3://${{ vars.SITE_BUCKET_NAME }}" \
+            --delete \
+            --exclude "index.html" \
+            --exclude "favicon.svg" \
+            --exclude "robots.txt" \
+            --exclude "sitemap.xml" \
+            --cache-control "public,max-age=31536000,immutable"
+
+      - name: Upload index.html, favicon & SEO files with short cache headers
+        run: |
+          aws s3 cp apps/web/dist/index.html "s3://${{ vars.SITE_BUCKET_NAME }}/index.html" \
+            --cache-control "no-cache,no-store,must-revalidate"
+          for file in favicon.svg robots.txt sitemap.xml; do
+            if [ -f "apps/web/dist/$file" ]; then
+              aws s3 cp "apps/web/dist/$file" "s3://${{ vars.SITE_BUCKET_NAME }}/$file" \
+                --cache-control "public,max-age=3600"
+            fi
+          done
+
+      - name: Invalidate CloudFront edge cache
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}" \
+            --paths "/index.html" "/robots.txt" "/sitemap.xml"
