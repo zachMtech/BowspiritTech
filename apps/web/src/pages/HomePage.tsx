@@ -1,4 +1,4 @@
-import { ArrowRight, Briefcase, Cloud, Compass, Database, Layers, Lock, Sparkles, Unlock } from 'lucide-react';
+import { ArrowRight, Briefcase, Cloud, Compass, Database, Factory, Layers, Lock, Sparkles, Unlock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { AboutMeSection } from '../components/AboutMeSection';
@@ -33,6 +33,24 @@ export function HomePage({ onOpenAuth }: HomePageProps) {
           </div>
 
           <div className="hub-grid">
+            <Link to="/gaming" className="card hub-card hub-card-featured">
+              <div className="card-top">
+                <span className="badge badge-green mono">
+                  <Factory size={12} />
+                  Shared AWS Credits
+                </span>
+                <Sparkles size={17} color="var(--green)" />
+              </div>
+              <h3>Gaming Hub: Cabinet Factory &amp; Blackjack</h3>
+              <p className="card-summary">
+                Turn your Blackjack bankroll into working capital—buy American Particle Board, Vietnamese Plywood &amp;
+                American Plywood, fulfill retail SLAs, and avoid chargebacks.
+              </p>
+              <span className="hub-link mono" style={{ color: 'var(--green)' }}>
+                Open Gaming Hub <ArrowRight size={14} />
+              </span>
+            </Link>
+
             <Link to="/systems" className="card hub-card">
               <div className="card-top">
                 <span className="badge badge-cyan mono">

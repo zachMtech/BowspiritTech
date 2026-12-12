@@ -122,6 +122,7 @@ export class BowspiritGameStack extends Stack {
         allowOrigins: [
           'https://bowspirittech.com',
           'https://www.bowspirittech.com',
+          'https://gaming.bowspirittech.com',
           'https://d3b0edcvi9j16v.cloudfront.net',
           'http://localhost:5173',
           'http://127.0.0.1:5173',
@@ -177,6 +178,51 @@ export class BowspiritGameStack extends Stack {
       path: '/blackjack/leaderboard',
       methods: [apigwv2.HttpMethod.GET],
       integration: apiIntegration,
+    });
+
+    // Turn-based Cabinet Factory API sharing the exact same DynamoDB player balance ledger
+    const factoryLogGroup = new logs.LogGroup(this, 'FactoryApiLogGroup', {
+      retention: logs.RetentionDays.ONE_MONTH,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+
+    const factoryApiFn = new lambdaNodejs.NodejsFunction(this, 'FactoryApiFn', {
+      functionName: 'bowspirit-factory-api',
+      description: 'Turn-based Cabinet Factory ERP/WMS simulation sharing player DynamoDB credits',
+      runtime: lambda.Runtime.NODEJS_22_X,
+      architecture: lambda.Architecture.ARM_64,
+      entry: path.resolve(__dirname, '../../apps/api/src/factory/api.ts'),
+      handler: 'handler',
+      timeout: Duration.seconds(10),
+      memorySize: 256,
+      logGroup: factoryLogGroup,
+      environment: {
+        TABLE_NAME: table.tableName,
+      },
+      bundling: {
+        format: lambdaNodejs.OutputFormat.ESM,
+        minify: true,
+        sourceMap: false,
+        externalModules: ['@aws-sdk/*'],
+      },
+    });
+
+    table.grantReadWriteData(factoryApiFn);
+
+    const factoryIntegration = new HttpLambdaIntegration('FactoryApiIntegration', factoryApiFn);
+
+    httpApi.addRoutes({
+      path: '/factory/state',
+      methods: [apigwv2.HttpMethod.GET],
+      integration: factoryIntegration,
+      authorizer: jwtAuthorizer,
+    });
+
+    httpApi.addRoutes({
+      path: '/factory/action',
+      methods: [apigwv2.HttpMethod.POST],
+      integration: factoryIntegration,
+      authorizer: jwtAuthorizer,
     });
 
     // Truly private S3 bucket for server-gated About Me bio & Insider ADRs (never in GitHub or frontend bundle)

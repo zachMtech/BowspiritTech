@@ -6,13 +6,20 @@ import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { ArchitecturePage } from './pages/ArchitecturePage';
 import { ExperiencePage } from './pages/ExperiencePage';
+import { GamingPage } from './pages/GamingPage';
 import { HomePage } from './pages/HomePage';
 import { LabsPage } from './pages/LabsPage';
 import { SkillsPage } from './pages/SkillsPage';
 import { SystemsPage } from './pages/SystemsPage';
 
+const isGamingSubdomain =
+  typeof window !== 'undefined' && window.location.hostname.startsWith('gaming.');
+
 const ROUTE_TITLES: Record<string, string> = {
-  '/': 'BowspiritTech — Zachary Miller | Senior Software Engineer & Systems Architect',
+  '/': isGamingSubdomain
+    ? 'Bowspirit Gaming Hub | BowspiritTech'
+    : 'BowspiritTech — Zachary Miller | Senior Software Engineer & Systems Architect',
+  '/gaming': 'Bowspirit Gaming Hub (Cabinet Factory & Blackjack) | BowspiritTech',
   '/systems': 'Flagship Systems | BowspiritTech — Zachary Miller',
   '/skills': 'Skills & Domain Matrix | BowspiritTech — Zachary Miller',
   '/experience': 'Experience & Education | BowspiritTech — Zachary Miller',
@@ -62,7 +69,17 @@ function AppShell() {
       />
       <main className="app-main">
         <Routes>
-          <Route path="/" element={<HomePage onOpenAuth={openAuthModal} />} />
+          <Route
+            path="/"
+            element={
+              isGamingSubdomain ? (
+                <GamingPage onOpenAuth={openAuthModal} />
+              ) : (
+                <HomePage onOpenAuth={openAuthModal} />
+              )
+            }
+          />
+          <Route path="/gaming" element={<GamingPage onOpenAuth={openAuthModal} />} />
           <Route path="/systems" element={<SystemsPage />} />
           <Route path="/skills" element={<SkillsPage />} />
           <Route path="/experience" element={<ExperiencePage />} />

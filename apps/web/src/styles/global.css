@@ -1233,6 +1233,98 @@ code,
   border: 1px solid var(--border);
 }
 
+/* Cabinet Factory Turn-Based Game */
+.factory-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+}
+
+.factory-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: center;
+}
+
+.factory-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.92rem;
+}
+
+.factory-kpi-label {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: var(--text-subtle);
+}
+
+.factory-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.factory-subcard {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.factory-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 0.76rem;
+}
+
+.factory-finished-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.factory-finished-tile {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.factory-finished-tile strong {
+  font-size: 1.3rem;
+  color: var(--text);
+}
+
+.factory-finished-tile small {
+  font-size: 0.68rem;
+  color: var(--text-subtle);
+}
+
 .unlock-callout {
   display: flex;
   flex-wrap: wrap;
@@ -1637,7 +1729,8 @@ code,
   .gated-layout,
   .hub-grid,
   .about-grid,
-  .bj-layout {
+  .bj-layout,
+  .factory-grid {
     grid-template-columns: 1fr;
   }
 

@@ -164,6 +164,7 @@ export class BowspiritAuthStack extends Stack {
         allowedOrigins: [
           'https://bowspirittech.com',
           'https://www.bowspirittech.com',
+          'https://gaming.bowspirittech.com',
           'https://d3b0edcvi9j16v.cloudfront.net',
           'http://localhost:5173',
           'http://127.0.0.1:5173',

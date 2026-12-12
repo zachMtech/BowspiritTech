@@ -31,6 +31,9 @@ export function Navbar({ theme, onToggleTheme, onOpenAuth }: NavbarProps) {
           <NavLink to="/" end className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
             Overview
           </NavLink>
+          <NavLink to="/gaming" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
+            Gaming
+          </NavLink>
           <NavLink to="/systems" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
             Flagship Systems
           </NavLink>
@@ -95,6 +98,9 @@ export function Navbar({ theme, onToggleTheme, onOpenAuth }: NavbarProps) {
       <nav className="mobile-nav mono" aria-label="Mobile navigation">
         <NavLink to="/" end className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
           Overview
+        </NavLink>
+        <NavLink to="/gaming" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
+          Gaming
         </NavLink>
         <NavLink to="/systems" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
           Systems
