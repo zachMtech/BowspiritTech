@@ -51,6 +51,27 @@ export const BASE_DAILY_CAPACITY = 6;
 export const BASE_DAILY_OVERHEAD = 25;
 export const MAX_ACTIVE_CONTRACTS = 3;
 
+export interface FactoryActionInput {
+  action?: string;
+  materialId?: MaterialId;
+  quantity?: number;
+  contractId?: string;
+  shipTier?: QualityTier;
+}
+
+export type FactoryActionResult =
+  | {
+      ok: true;
+      factory: FactoryState;
+      newBalance: number;
+      notice: string;
+    }
+  | {
+      ok: false;
+      statusCode: 400 | 404;
+      error: string;
+    };
+
 export function tierToKey(tier: QualityTier): 'tier1' | 'tier2' | 'tier3' {
   if (tier === 1) return 'tier1';
   if (tier === 2) return 'tier2';
@@ -171,4 +192,264 @@ export function pushFactoryEvent(
     },
     ...state.events,
   ].slice(0, 14);
+}
+
+/**
+ * Pure turn-based Cabinet Factory domain reducer.
+ * Zero AWS dependencies so every procurement, manufacturing, fulfillment, and shift-close rule
+ * can be unit-tested directly without DynamoDB mocks.
+ */
+export function applyFactoryAction(
+  currentState: FactoryState,
+  currentBalance: number,
+  input: FactoryActionInput,
+): FactoryActionResult {
+  const factory: FactoryState = structuredClone(currentState);
+  const { action } = input;
+
+  if (action === 'order_material') {
+    const spec = input.materialId ? MATERIALS[input.materialId] : undefined;
+    const qty = Math.floor(Number(input.quantity ?? 0));
+
+    if (!spec) {
+      return { ok: false, statusCode: 400, error: 'Unknown material selected.' };
+    }
+    if (!Number.isFinite(qty) || qty < 1 || qty > 25) {
+      return { ok: false, statusCode: 400, error: 'Order quantity must be between 1 and 25 sheets.' };
+    }
+
+    const totalCost = spec.unitCost * qty;
+    if (currentBalance < totalCost) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: `Insufficient credits. Need ${totalCost.toLocaleString()} credits (balance: ${currentBalance.toLocaleString()}).`,
+      };
+    }
+
+    const arrivesOnDay = factory.day + spec.leadTimeDays;
+    const poId = `PO-${factory.day}${randomInt(100, 1000)}`;
+    factory.openPOs.push({
+      poId,
+      materialId: spec.id,
+      quantity: qty,
+      totalCost,
+      orderedDay: factory.day,
+      arrivesOnDay,
+    });
+    factory.totalExpenses += totalCost;
+
+    pushFactoryEvent(factory, {
+      type: 'PO_CREATED',
+      summary: `${poId}: Ordered ${qty}× ${spec.name} from ${spec.vendor} (arrives Day ${arrivesOnDay}).`,
+      deltaCredits: -totalCost,
+    });
+
+    return {
+      ok: true,
+      factory,
+      newBalance: currentBalance - totalCost,
+      notice: `${poId} placed — arrives on Day ${arrivesOnDay}.`,
+    };
+  }
+
+  if (action === 'build_cabinets') {
+    const spec = input.materialId ? MATERIALS[input.materialId] : undefined;
+    const qty = Math.floor(Number(input.quantity ?? 0));
+
+    if (!spec) {
+      return { ok: false, statusCode: 400, error: 'Unknown material selected.' };
+    }
+    if (!Number.isFinite(qty) || qty < 1) {
+      return { ok: false, statusCode: 400, error: 'Build quantity must be at least 1 cabinet.' };
+    }
+
+    const remainingCapacity = factory.dailyCapacity - factory.builtToday;
+    if (qty > remainingCapacity) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error:
+          remainingCapacity <= 0
+            ? 'Shop capacity reached for today. Click End Day / Next Shift to reset capacity.'
+            : `Only ${remainingCapacity} unit(s) of shop capacity left today.`,
+      };
+    }
+
+    const onHand = factory.rawInventory[spec.id] ?? 0;
+    if (qty > onHand) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: `Not enough ${spec.name} on hand (${onHand} sheet(s) available).`,
+      };
+    }
+
+    factory.rawInventory[spec.id] = onHand - qty;
+    const tKey = tierToKey(spec.tier);
+    factory.finishedInventory[tKey] = (factory.finishedInventory[tKey] ?? 0) + qty;
+    factory.builtToday += qty;
+
+    pushFactoryEvent(factory, {
+      type: 'PRODUCTION_COMPLETED',
+      summary: `Built ${qty}× Tier ${spec.tier} cabinet(s) from ${spec.name}.`,
+    });
+
+    return {
+      ok: true,
+      factory,
+      newBalance: currentBalance,
+      notice: `Built ${qty}× Tier ${spec.tier} cabinet(s) on the floor.`,
+    };
+  }
+
+  if (action === 'accept_contract') {
+    if (factory.activeContracts.length >= MAX_ACTIVE_CONTRACTS) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: `You can only hold ${MAX_ACTIVE_CONTRACTS} active customer contracts at once.`,
+      };
+    }
+
+    const idx = factory.availableContracts.findIndex((c) => c.contractId === input.contractId);
+    if (idx === -1) {
+      return { ok: false, statusCode: 404, error: 'Contract is no longer available on the board.' };
+    }
+
+    const [picked] = factory.availableContracts.splice(idx, 1);
+    picked.acceptedOnDay = factory.day;
+    picked.dueOnDay = factory.day + picked.leadTimeDays;
+    factory.activeContracts.push(picked);
+
+    pushFactoryEvent(factory, {
+      type: 'CONTRACT_ACCEPTED',
+      summary: `Accepted ${picked.contractId} (${picked.customerName}): ${picked.quantity}× Tier ${picked.minTier}+ due Day ${picked.dueOnDay}.`,
+    });
+
+    return {
+      ok: true,
+      factory,
+      newBalance: currentBalance,
+      notice: `Accepted ${picked.contractId} — ship by Day ${picked.dueOnDay}.`,
+    };
+  }
+
+  if (action === 'ship_contract') {
+    const idx = factory.activeContracts.findIndex((c) => c.contractId === input.contractId);
+    if (idx === -1) {
+      return { ok: false, statusCode: 404, error: 'Active contract not found.' };
+    }
+
+    const contract = factory.activeContracts[idx];
+    const chosenTier: QualityTier =
+      input.shipTier === 1 || input.shipTier === 2 || input.shipTier === 3
+        ? input.shipTier
+        : contract.minTier;
+
+    if (chosenTier < contract.minTier) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: `${contract.customerName} requires Tier ${contract.minTier}+ quality cabinets.`,
+      };
+    }
+
+    const tKey = tierToKey(chosenTier);
+    const availableFinished = factory.finishedInventory[tKey] ?? 0;
+    if (availableFinished < contract.quantity) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: `Need ${contract.quantity}× Tier ${chosenTier} finished cabinets to ship (${availableFinished} ready).`,
+      };
+    }
+
+    factory.finishedInventory[tKey] = availableFinished - contract.quantity;
+    factory.activeContracts.splice(idx, 1);
+    factory.contractsCompleted += 1;
+    factory.totalRevenue += contract.totalPayout;
+
+    pushFactoryEvent(factory, {
+      type: 'ORDER_SHIPPED',
+      summary: `Shipped ${contract.contractId} (${contract.quantity}× Tier ${chosenTier}) to ${contract.customerName} — ASN & 810 invoiced!`,
+      deltaCredits: contract.totalPayout,
+    });
+
+    return {
+      ok: true,
+      factory,
+      newBalance: currentBalance + contract.totalPayout,
+      notice: `Shipped ${contract.contractId}! Earned +${contract.totalPayout.toLocaleString()} credits.`,
+    };
+  }
+
+  if (action === 'next_day') {
+    factory.day += 1;
+    factory.builtToday = 0;
+
+    let newBalance = currentBalance;
+    const notes: string[] = [];
+
+    const stillInTransit = [];
+    for (const po of factory.openPOs) {
+      if (po.arrivesOnDay <= factory.day) {
+        factory.rawInventory[po.materialId] =
+          (factory.rawInventory[po.materialId] ?? 0) + po.quantity;
+        const spec = MATERIALS[po.materialId];
+        pushFactoryEvent(factory, {
+          type: 'PO_RECEIVED',
+          summary: `${po.poId} received at dock: +${po.quantity}× ${spec.name} added to inventory.`,
+        });
+        notes.push(`Received ${po.quantity}× ${spec.name}`);
+      } else {
+        stillInTransit.push(po);
+      }
+    }
+    factory.openPOs = stillInTransit;
+
+    const overheadPaid = Math.min(newBalance, factory.dailyOverhead);
+    newBalance -= overheadPaid;
+    factory.totalExpenses += overheadPaid;
+
+    const remainingContracts = [];
+    for (const c of factory.activeContracts) {
+      if (c.dueOnDay && factory.day > c.dueOnDay) {
+        const penalty = Math.min(newBalance, c.chargebackPenalty);
+        newBalance -= penalty;
+        factory.totalExpenses += penalty;
+        factory.chargebacksCount += 1;
+        pushFactoryEvent(factory, {
+          type: 'SLA_CHARGEBACK',
+          summary: `Missed SLA on ${c.contractId} (${c.customerName})! Retail compliance chargeback applied.`,
+          deltaCredits: -penalty,
+        });
+        notes.push(`SLA chargeback -${penalty} cr (${c.customerName})`);
+      } else {
+        remainingContracts.push(c);
+      }
+    }
+    factory.activeContracts = remainingContracts;
+    factory.availableContracts = generateContractBoard(factory.day);
+
+    pushFactoryEvent(factory, {
+      type: 'SHIFT_CLOSED',
+      summary: `Day ${factory.day} shift started. Shop overhead -${overheadPaid} credits; capacity reset to ${factory.dailyCapacity}.`,
+      deltaCredits: overheadPaid > 0 ? -overheadPaid : undefined,
+    });
+
+    const notice =
+      notes.length > 0
+        ? `Day ${factory.day}: ${notes.join(' · ')} (overhead -${overheadPaid} cr).`
+        : `Day ${factory.day} started — shop overhead -${overheadPaid} cr, fresh contracts posted.`;
+
+    return {
+      ok: true,
+      factory,
+      newBalance,
+      notice,
+    };
+  }
+
+  return { ok: false, statusCode: 400, error: `Unknown factory action: ${String(action)}` };
 }

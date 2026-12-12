@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc --noEmit",
     "lint": "tsc --noEmit",
+    "test": "vitest run",
     "cdk": "cdk",
     "synth": "cdk synth"
   },

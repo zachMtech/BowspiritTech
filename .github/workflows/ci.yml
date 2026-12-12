@@ -1,4 +1,4 @@
-name: CI — Lint, Build & CDK Synth
+name: CI — Lint, Test, Build & CDK Synth
 
 on:
   pull_request:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   verify:
-    name: Type-check, Build Web & Synth CDK
+    name: Type-check, Unit Tests, Build Web & Synth CDK
     runs-on: ubuntu-latest
 
     steps:
@@ -28,6 +28,9 @@ jobs:
 
       - name: Type-check all workspaces
         run: npm run lint
+
+      - name: Run unit tests (Vitest)
+        run: npm test
 
       - name: Build web app
         run: npm run build --workspace=apps/web

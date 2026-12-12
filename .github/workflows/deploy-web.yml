@@ -38,8 +38,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Type-check web app
-        run: npm run lint --workspace=apps/web
+      - name: Type-check all workspaces
+        run: npm run lint
+
+      - name: Run unit tests (Vitest)
+        run: npm test
 
       - name: Build web app with live AWS Cognito config
         env:
