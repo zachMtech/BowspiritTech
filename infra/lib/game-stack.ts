@@ -234,6 +234,92 @@ export class BowspiritGameStack extends Stack {
       authorizer: jwtAuthorizer,
     });
 
+    // European Roulette Lambda sharing the exact same DynamoDB wallet ledger
+    const rouletteLogGroup = new logs.LogGroup(this, 'RouletteApiLogGroup', {
+      retention: logs.RetentionDays.ONE_MONTH,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+
+    const rouletteApiFn = new lambdaNodejs.NodejsFunction(this, 'RouletteApiFn', {
+      functionName: 'bowspirit-roulette-api',
+      description: 'Server-side European Roulette engine sharing player DynamoDB credits',
+      runtime: lambda.Runtime.NODEJS_22_X,
+      architecture: lambda.Architecture.ARM_64,
+      entry: path.resolve(__dirname, '../../apps/gaming/api/src/games/roulette/handler.ts'),
+      handler: 'handler',
+      timeout: Duration.seconds(10),
+      memorySize: 256,
+      logGroup: rouletteLogGroup,
+      environment: { TABLE_NAME: table.tableName },
+      bundling: {
+        format: lambdaNodejs.OutputFormat.ESM,
+        minify: true,
+        sourceMap: false,
+        externalModules: ['@aws-sdk/*'],
+      },
+    });
+
+    table.grantReadWriteData(rouletteApiFn);
+
+    const rouletteIntegration = new HttpLambdaIntegration('RouletteApiIntegration', rouletteApiFn);
+
+    httpApi.addRoutes({
+      path: '/roulette/profile',
+      methods: [apigwv2.HttpMethod.GET],
+      integration: rouletteIntegration,
+      authorizer: jwtAuthorizer,
+    });
+
+    httpApi.addRoutes({
+      path: '/roulette/spin',
+      methods: [apigwv2.HttpMethod.POST],
+      integration: rouletteIntegration,
+      authorizer: jwtAuthorizer,
+    });
+
+    // Punto Banco Baccarat Lambda sharing the exact same DynamoDB wallet ledger
+    const baccaratLogGroup = new logs.LogGroup(this, 'BaccaratApiLogGroup', {
+      retention: logs.RetentionDays.ONE_MONTH,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+
+    const baccaratApiFn = new lambdaNodejs.NodejsFunction(this, 'BaccaratApiFn', {
+      functionName: 'bowspirit-baccarat-api',
+      description: 'Server-side Punto Banco Baccarat engine sharing player DynamoDB credits',
+      runtime: lambda.Runtime.NODEJS_22_X,
+      architecture: lambda.Architecture.ARM_64,
+      entry: path.resolve(__dirname, '../../apps/gaming/api/src/games/baccarat/handler.ts'),
+      handler: 'handler',
+      timeout: Duration.seconds(10),
+      memorySize: 256,
+      logGroup: baccaratLogGroup,
+      environment: { TABLE_NAME: table.tableName },
+      bundling: {
+        format: lambdaNodejs.OutputFormat.ESM,
+        minify: true,
+        sourceMap: false,
+        externalModules: ['@aws-sdk/*'],
+      },
+    });
+
+    table.grantReadWriteData(baccaratApiFn);
+
+    const baccaratIntegration = new HttpLambdaIntegration('BaccaratApiIntegration', baccaratApiFn);
+
+    httpApi.addRoutes({
+      path: '/baccarat/profile',
+      methods: [apigwv2.HttpMethod.GET],
+      integration: baccaratIntegration,
+      authorizer: jwtAuthorizer,
+    });
+
+    httpApi.addRoutes({
+      path: '/baccarat/deal',
+      methods: [apigwv2.HttpMethod.POST],
+      integration: baccaratIntegration,
+      authorizer: jwtAuthorizer,
+    });
+
     // Truly private S3 bucket for server-gated About Me bio & Insider ADRs (never in GitHub or frontend bundle)
     const privateContentBucket = new s3.Bucket(this, 'PrivateContentBucket', {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,

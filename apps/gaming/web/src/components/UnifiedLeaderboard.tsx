@@ -4,6 +4,8 @@ import {
   ChevronUp,
   Clock,
   Coins,
+  Crown,
+  Disc,
   Factory,
   Gamepad2,
   RefreshCw,
@@ -24,14 +26,18 @@ interface UnifiedLeaderboardProps {
 function sourceIcon(gameId: string) {
   if (gameId === 'factory') return <Factory size={13} color="#38bdf8" />;
   if (gameId === 'blackjack') return <Sparkles size={13} color="#f59e0b" />;
-  if (gameId === 'refills') return <Clock size={13} color="#a78bfa" />;
+  if (gameId === 'roulette') return <Disc size={13} color="#fb7185" />;
+  if (gameId === 'baccarat') return <Crown size={13} color="#c4b5fd" />;
+  if (gameId === 'refills') return <Clock size={13} color="#34d399" />;
   return <Gamepad2 size={13} color="#34d399" />;
 }
 
 function sourceAccent(gameId: string): string {
   if (gameId === 'factory') return '#38bdf8';
   if (gameId === 'blackjack') return '#f59e0b';
-  if (gameId === 'refills') return '#a78bfa';
+  if (gameId === 'roulette') return '#fb7185';
+  if (gameId === 'baccarat') return '#a78bfa';
+  if (gameId === 'refills') return '#34d399';
   return '#34d399';
 }
 

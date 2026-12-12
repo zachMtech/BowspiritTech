@@ -111,6 +111,8 @@ new BowspiritObservabilityStack(app, 'BowspiritObservabilityStack', {
   coreLambdaNames: [
     'bowspirit-blackjack-api',
     'bowspirit-factory-api',
+    'bowspirit-roulette-api',
+    'bowspirit-baccarat-api',
     'bowspirit-insider-content',
     'bowspirit-blackjack-refill-cron',
     'bowspirit-feedback-submit',
@@ -118,6 +120,8 @@ new BowspiritObservabilityStack(app, 'BowspiritObservabilityStack', {
   interactiveLambdaNames: [
     'bowspirit-blackjack-api',
     'bowspirit-factory-api',
+    'bowspirit-roulette-api',
+    'bowspirit-baccarat-api',
     'bowspirit-insider-content',
     'bowspirit-feedback-submit',
   ],

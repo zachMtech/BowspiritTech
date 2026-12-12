@@ -13,9 +13,12 @@ A publicly hosted personal engineering portfolio and live AWS systems platform a
    - Authenticated **Bug Report & Feedback** modal (`POST /feedback` behind Cognito JWT) persists reports to DynamoDB and triggers instant **Amazon SNS** email alerts.
    - Interactive **2D Sheet Cut Optimizer** (4×8 ft multi-sheet kerf-aware nesting demo) and **ERP Event / DLQ Replay Sandbox**.
 3. **Isolated Serverless Gaming Platform (`apps/gaming/*`)**
-   - **Bowspirit Blackjack** — Server-shuffled 3:2 Blackjack (guest trial hand carries exact net balance into Cognito signup).
-   - **Bowspirit Cabinet Factory (In Testing)** — Turn-based supply-chain & manufacturing simulation with competing vendors (**American Particle Board**, **Vietnamese Plywood**, **American Plywood**), crew hiring & daily payroll, fixed building lease, CapEx plant upgrades (In-House 2D Cut Optimizer, Barcode WMS Scanners, Automated EDI 856/810), and daily supply-chain market events.
-   - **Shared DynamoDB Wallet, Unified Leaderboard & 10-Minute Refill Cron** — All games share one persisted DynamoDB player ledger via atomic updates, feed a single expandable **Unified Leaderboard** showing per-game earnings breakdowns, and use an **EventBridge** 10-minute cron to refill 0-credit players back to 1,000 credits via a sparse GSI (`OutOfCreditsIndex`).
+   - **Dedicated Gaming Lobby (`/gaming`)** — Shared DynamoDB bankroll header, 4-game selection grid (`?game=` deep links), and a single expandable **Unified Leaderboard** inspecting per-game earnings across every title.
+   - **Bowspirit Cabinet Factory (In Testing)** — Turn-based supply-chain & manufacturing simulation with competing vendors (**American Particle Board**, **Vietnamese Plywood**, **American Plywood**), crew hiring & daily payroll, fixed building lease, CapEx plant upgrades, and daily supply-chain market events.
+   - **Bowspirit Blackjack** — Server-shuffled 3:2 Blackjack with guest trial balance carryover.
+   - **European Roulette** — 37-pocket single-zero animated wheel with multi-spot Red/Black, Dozens (2:1), and Straight-Up (35:1) payouts.
+   - **Punto Banco Baccarat** — 6-deck casino Baccarat with authentic 3rd-card Player/Banker drawing rules, Natural 8/9 detection, and a live shoe bead-plate roadmap.
+   - **Shared DynamoDB Wallet & 10-Minute Refill Cron** — All 4 games share one persisted DynamoDB player ledger via atomic updates; an **EventBridge** 10-minute cron refills 0-credit players back to 1,000 credits via a sparse GSI (`OutOfCreditsIndex`).
 4. **CloudWatch Observability & Alerting (`BowspiritObservabilityStack`)**
    - Operational CloudWatch Dashboard (`BowspiritTech-Operations`) tracking 24h KPIs, API Gateway `4xx`/`5xx` traffic, Lambda invocations, **P99 tail latency**, DynamoDB throughput, and inline **Logs Insights** error queries.
    - 6 Free-Tier M-of-N (`2 of 3`, `NOT_BREACHING`) metric alarms routing to a dedicated `bowspirit-ops-alerts` **Amazon SNS** topic ($0.00/mo inside AWS Free Tier).

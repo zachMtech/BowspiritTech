@@ -64,10 +64,10 @@ export function HomePage({ onOpenAuth, onOpenFeedback }: HomePageProps) {
                 </span>
                 <Sparkles size={17} color="var(--green)" />
               </div>
-              <h3>Gaming Hub: Cabinet Factory &amp; Blackjack</h3>
+              <h3>Gaming Lobby: Factory, Blackjack, Roulette &amp; Baccarat</h3>
               <p className="card-summary">
-                Turn your Blackjack bankroll into working capital—buy American Particle Board, Vietnamese Plywood &amp;
-                American Plywood, fulfill retail SLAs, and avoid chargebacks.
+                Four live AWS serverless games sharing one DynamoDB bankroll and unified leaderboard—run your Cabinet
+                Factory, spin the European Roulette wheel, deal Baccarat, or hit the Blackjack table.
               </p>
               <span className="hub-link mono" style={{ color: 'var(--green)' }}>
                 Open Gaming Hub <ArrowRight size={14} />

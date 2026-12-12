@@ -71,6 +71,10 @@ describe('BowspiritTech AWS CDK Security & Architecture Assertions', () => {
       'POST /blackjack/action',
       'GET /factory/state',
       'POST /factory/action',
+      'GET /roulette/profile',
+      'POST /roulette/spin',
+      'GET /baccarat/profile',
+      'POST /baccarat/deal',
     ]) {
       template.hasResourceProperties('AWS::ApiGatewayV2::Route', {
         RouteKey: protectedRoute,

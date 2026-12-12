@@ -39,7 +39,7 @@ const ARCH_LAYERS = [
     icon: Database,
     title: 'HTTP API (JWT) + DynamoDB + 10m Cron',
     description:
-      'Blackjack and Cabinet Factory run server-side on ARM64 Node.js 22 Lambdas sharing one DynamoDB credit balance ledger via atomic updates, with an EventBridge 10-minute cron refilling 0-credit accounts through a sparse GSI.',
+      'Blackjack, Cabinet Factory, European Roulette, and Punto Banco Baccarat all run server-side on ARM64 Node.js 22 Lambdas sharing one DynamoDB wallet & unified leaderboard, with an EventBridge 10m refill cron via sparse GSI.',
   },
   {
     step: '05 · ISOLATED GAMING MONOREPO',

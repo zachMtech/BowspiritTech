@@ -25,6 +25,7 @@ export function getWalletTableName(): string {
 export interface ExtraGameNetEntry {
   label: string;
   netCredits: number;
+  plays?: number;
   detail?: string;
 }
 
