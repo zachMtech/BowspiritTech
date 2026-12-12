@@ -42,7 +42,7 @@ A phased plan designed to **ship live early** while progressively building real-
 - [x] **Cabinet Factory (Part 3)** — Daily supply-chain market events (Port Congestion, Domestic Mill Surplus, Big-Box Peak Season, Custom Showroom Surge), ISA-101 semantic color hierarchy, and a **Unified Bowspirit Leaderboard** with click-to-inspect earnings breakdowns across every game
 - [x] **Dedicated Gaming Lobby Home (`/gaming`)** — Shared bankroll banner, 4-game selection grid (`?game=` URL routing), and Unified Leaderboard front and center
 - [x] **European Roulette & Punto Banco Baccarat** — Full server-side RNG engines, Vitest unit tests, lazy Vite chunks, and automatic Unified Leaderboard earnings tracking via `gameNet`
-- [ ] Dedicated `gaming.bowspirittech.com` subdomain (ACM SAN + CloudFront alias + Cloudflare CNAME)
+- [x] Dedicated `https://gaming.bowspirittech.com` subdomain (wildcard `*.bowspirittech.com` ACM TLS + CloudFront alias + Cloudflare DNS-only CNAME)
 
 ### Phase 3 — Observability, FinTech Ledger & Next Experiments 🚧 In Progress
 - [x] **CloudWatch Observability Stack (`BowspiritObservabilityStack`)** — Operational dashboard (`BowspiritTech-Operations`), Logs Insights error widget, and 6 Free-Tier M-of-N alarms (API 5xx/4xx, Lambda errors, P99 tail latency, DynamoDB throttles) wired to dedicated SNS ops topic

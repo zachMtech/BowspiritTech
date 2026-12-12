@@ -13,7 +13,7 @@ A publicly hosted personal engineering portfolio and live AWS systems platform a
    - Authenticated **Bug Report & Feedback** modal (`POST /feedback` behind Cognito JWT) persists reports to DynamoDB and triggers instant **Amazon SNS** email alerts.
    - Interactive **2D Sheet Cut Optimizer** (4×8 ft multi-sheet kerf-aware nesting demo) and **ERP Event / DLQ Replay Sandbox**.
 3. **Isolated Serverless Gaming Platform (`apps/gaming/*`)**
-   - **Dedicated Gaming Lobby (`/gaming`)** — Shared DynamoDB bankroll header, 4-game selection grid (`?game=` deep links), and a single expandable **Unified Leaderboard** inspecting per-game earnings across every title.
+   - **Dedicated Gaming Lobby (`https://gaming.bowspirittech.com` & `/gaming`)** — Hostname-aware gaming portal backed by wildcard `*.bowspirittech.com` ACM TLS, shared DynamoDB bankroll header, 4-game selection grid (`?game=` deep links), and a single expandable **Unified Leaderboard** inspecting per-game earnings across every title.
    - **Bowspirit Cabinet Factory (In Testing)** — Turn-based supply-chain & manufacturing simulation with competing vendors (**American Particle Board**, **Vietnamese Plywood**, **American Plywood**), crew hiring & daily payroll, fixed building lease, CapEx plant upgrades, and daily supply-chain market events.
    - **Bowspirit Blackjack** — Server-shuffled 3:2 Blackjack with guest trial balance carryover.
    - **European Roulette** — 37-pocket single-zero animated wheel with multi-spot Red/Black, Dozens (2:1), and Straight-Up (35:1) payouts.

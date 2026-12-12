@@ -16,9 +16,9 @@ const ARCH_LAYERS = [
   {
     step: '01 · DNS & ROUTING',
     icon: Globe,
-    title: 'Cloudflare DNS + 301 Redirect',
+    title: 'Cloudflare DNS + Subdomain & 301 Redirect',
     description:
-      'bowspirittech.com resolves via Cloudflare DNS-only CNAME flattening to CloudFront, while bowspiritconsulting.com 301-redirects cleanly to the primary domain.',
+      'bowspirittech.com and gaming.bowspirittech.com resolve via Cloudflare DNS-only CNAMEs to CloudFront (with wildcard *.bowspirittech.com ACM TLS), while bowspiritconsulting.com 301-redirects to the primary domain.',
   },
   {
     step: '02 · EDGE & SECURITY HEADERS',

@@ -45,9 +45,10 @@ const env: cdk.Environment = {
 
 const primaryDomain = 'bowspirittech.com';
 const wwwDomain = `www.${primaryDomain}`;
+const gamingDomain = `gaming.${primaryDomain}`;
 const certificateArn =
   (app.node.tryGetContext('certificateArn') as string | undefined) ||
-  'arn:aws:acm:us-east-1:547038401411:certificate/dd870cc8-f414-47e3-9ff4-04fd933ac618';
+  'arn:aws:acm:us-east-1:547038401411:certificate/5f453108-c1bc-4add-a523-15abaa9856c6';
 const siteBucketName =
   (app.node.tryGetContext('siteBucketName') as string | undefined) ||
   'bowspiritwebstack-sitebucket397a1860-rhwrrlqkotmm';
@@ -76,8 +77,8 @@ new BowspiritCertStack(app, 'BowspiritCertStack', {
 new BowspiritWebStack(app, 'BowspiritWebStack', {
   env,
   certificateArn,
-  domainNames: certificateArn ? [primaryDomain, wwwDomain] : undefined,
-  description: 'BowspiritTech — Private S3 + CloudFront (OAC) static web hosting',
+  domainNames: certificateArn ? [primaryDomain, wwwDomain, gamingDomain] : undefined,
+  description: 'BowspiritTech — Private S3 + CloudFront (OAC) static web hosting (bowspirittech.com, www, gaming)',
 });
 
 new BowspiritCicdStack(app, 'BowspiritCicdStack', {

@@ -8,24 +8,24 @@ export interface BowspiritCertStackProps extends StackProps {
 }
 
 /**
- * Creates a free AWS ACM TLS certificate in us-east-1 for CloudFront.
- * Uses manual DNS validation (CNAME records added in Cloudflare DNS).
+ * Creates a free wildcard AWS ACM TLS certificate in us-east-1 for CloudFront
+ * covering bowspirittech.com and *.bowspirittech.com (www, gaming, and future subdomains).
  */
 export class BowspiritCertStack extends Stack {
-  public readonly certificate: acm.Certificate;
+  public readonly wildcardCertificate: acm.Certificate;
 
   constructor(scope: Construct, id: string, props: BowspiritCertStackProps) {
     super(scope, id, props);
 
-    this.certificate = new acm.Certificate(this, 'SiteCertificate', {
+    this.wildcardCertificate = new acm.Certificate(this, 'WildcardCertificate', {
       domainName: props.primaryDomain,
-      subjectAlternativeNames: [props.wwwDomain],
+      subjectAlternativeNames: [`*.${props.primaryDomain}`],
       validation: acm.CertificateValidation.fromDns(),
     });
 
-    new CfnOutput(this, 'CertificateArn', {
-      value: this.certificate.certificateArn,
-      description: 'ACM Certificate ARN to attach to CloudFront once DNS-validated in Cloudflare',
+    new CfnOutput(this, 'WildcardCertificateArn', {
+      value: this.wildcardCertificate.certificateArn,
+      description: 'Wildcard ACM Certificate ARN covering bowspirittech.com and *.bowspirittech.com',
     });
   }
 }
