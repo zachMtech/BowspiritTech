@@ -1,4 +1,5 @@
 import {
+  Activity,
   CheckCircle2,
   Cloud,
   Database,
@@ -62,7 +63,14 @@ const ARCH_LAYERS = [
       'Vitest verifies pure Blackjack rules, Cabinet Factory supply-chain/payroll/market transitions, 2D sheet-nesting kerf invariants, and synthesized AWS CDK templates (private S3, JWT routes, throttling, CORS) on every push.',
   },
   {
-    step: '08 · KEYLESS CI/CD & IAC',
+    step: '08 · OBSERVABILITY & ALERTING',
+    icon: Activity,
+    title: 'CloudWatch Dashboard + 6 M-of-N Alarms',
+    description:
+      'Dedicated BowspiritObservabilityStack provisions an operational CloudWatch dashboard (KPIs, P99 tail latency, Logs Insights) and 6 Free-Tier M-of-N NOT_BREACHING alarms routing to a dedicated SNS ops topic.',
+  },
+  {
+    step: '09 · KEYLESS CI/CD & IAC',
     icon: GitBranch,
     title: 'AWS CDK (TS) + GitHub Actions OIDC',
     description:

@@ -4,6 +4,7 @@ import { BowspiritAuthStack } from '../lib/auth-stack.js';
 import { BowspiritCertStack } from '../lib/cert-stack.js';
 import { BowspiritCicdStack } from '../lib/cicd-stack.js';
 import { BowspiritGameStack } from '../lib/game-stack.js';
+import { BowspiritObservabilityStack } from '../lib/observability-stack.js';
 import { BowspiritWebStack } from '../lib/web-stack.js';
 
 const app = new cdk.App();
@@ -66,5 +67,34 @@ new BowspiritGameStack(app, 'BowspiritGameStack', {
     (app.node.tryGetContext('cognitoUserPoolId') as string | undefined) || 'us-east-1_Q3W3PxdFH',
   cognitoClientId:
     (app.node.tryGetContext('cognitoClientId') as string | undefined) || '4gdqh1p6dhg2b2hc0j8a78u1u',
-  description: 'BowspiritTech — Serverless Blackjack API (DynamoDB, Cognito JWT HTTP API, 10m EventBridge refill cron)',
+  description: 'BowspiritTech — Serverless Gaming & Private Content API (DynamoDB, Cognito JWT HTTP API, 10m EventBridge refill cron)',
+});
+
+new BowspiritObservabilityStack(app, 'BowspiritObservabilityStack', {
+  env,
+  alertEmail,
+  httpApiId: (app.node.tryGetContext('httpApiId') as string | undefined) || 'ng28q6zatb',
+  tableName: 'bowspirit-blackjack-balances',
+  coreLambdaNames: [
+    'bowspirit-blackjack-api',
+    'bowspirit-factory-api',
+    'bowspirit-insider-content',
+    'bowspirit-blackjack-refill-cron',
+  ],
+  interactiveLambdaNames: [
+    'bowspirit-blackjack-api',
+    'bowspirit-factory-api',
+    'bowspirit-insider-content',
+  ],
+  authLambdaNames: ['bowspirit-auth-check-email', 'bowspirit-cognito-post-confirmation'],
+  logGroupNames: [
+    'BowspiritGameStack-BlackjackApiLogGroup90329ED5-KIFcWO8hOO8O',
+    'BowspiritGameStack-FactoryApiLogGroup6E17E42F-GtuuU9rPN8ZO',
+    'BowspiritGameStack-PrivateContentLogGroupEC62888E-96fwjaJplFDK',
+    'BowspiritGameStack-BlackjackRefillLogGroupAF7DA340-8pHL0xAybsjf',
+    'BowspiritAuthStack-CheckEmailLogGroup506DC19B-ylYh7iye1fyF',
+    'BowspiritAuthStack-PostConfirmLogGroup0D21B19F-brZawWFb98a8',
+  ],
+  description:
+    'BowspiritTech — Free-Tier CloudWatch Operational Dashboard, M-of-N Metric Alarms & SNS Ops Alerts',
 });

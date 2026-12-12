@@ -15,7 +15,10 @@ A publicly hosted personal engineering portfolio and live AWS systems platform a
    - **Bowspirit Blackjack** — Server-shuffled 3:2 Blackjack (guest trial hand carries exact net balance into Cognito signup).
    - **Bowspirit Cabinet Factory (In Testing)** — Turn-based supply-chain & manufacturing simulation with competing vendors (**American Particle Board**, **Vietnamese Plywood**, **American Plywood**), crew hiring & daily payroll, fixed building lease, CapEx plant upgrades (In-House 2D Cut Optimizer, Barcode WMS Scanners, Automated EDI 856/810), and daily supply-chain market events.
    - **Shared DynamoDB Wallet, Unified Leaderboard & 10-Minute Refill Cron** — All games share one persisted DynamoDB player ledger via atomic updates, feed a single expandable **Unified Leaderboard** showing per-game earnings breakdowns, and use an **EventBridge** 10-minute cron to refill 0-credit players back to 1,000 credits via a sparse GSI (`OutOfCreditsIndex`).
-4. **Automated Testing & Keyless CI/CD (`Vitest`, `GitHub Actions`, `AWS OIDC`)**
+4. **CloudWatch Observability & Alerting (`BowspiritObservabilityStack`)**
+   - Operational CloudWatch Dashboard (`BowspiritTech-Operations`) tracking 24h KPIs, API Gateway `4xx`/`5xx` traffic, Lambda invocations, **P99 tail latency**, DynamoDB throughput, and inline **Logs Insights** error queries.
+   - 6 Free-Tier M-of-N (`2 of 3`, `NOT_BREACHING`) metric alarms routing to a dedicated `bowspirit-ops-alerts` **Amazon SNS** topic ($0.00/mo inside AWS Free Tier).
+5. **Automated Testing & Keyless CI/CD (`Vitest`, `GitHub Actions`, `AWS OIDC`)**
    - **Vitest** unit test suites across pure game engines, 2D sheet-nesting geometry, and **AWS CDK template security assertions** (`aws-cdk-lib/assertions`).
    - GitHub Actions runs `npm run lint` + `npm test` + Vite production build before assuming a short-lived IAM role pinned to immutable GitHub repo/owner IDs via OIDC (zero static AWS keys).
 

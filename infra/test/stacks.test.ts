@@ -3,6 +3,7 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { BowspiritAuthStack } from '../lib/auth-stack.js';
 import { BowspiritGameStack } from '../lib/game-stack.js';
+import { BowspiritObservabilityStack } from '../lib/observability-stack.js';
 
 describe('BowspiritTech AWS CDK Security & Architecture Assertions', () => {
   it('BowspiritGameStack enforces private S3 content, JWT auth, API rate throttling, and 10m refill cron', () => {
@@ -128,5 +129,42 @@ describe('BowspiritTech AWS CDK Security & Architecture Assertions', () => {
     expect(allowedOrigins).toContain('https://bowspirittech.com');
     expect(allowedOrigins).toContain('https://gaming.bowspirittech.com');
     expect(allowedOrigins).not.toContain('*');
+  });
+
+  it('BowspiritObservabilityStack stays within Free Tier with 6 M-of-N NOT_BREACHING alarms, SNS topic, and dashboard', () => {
+    const app = new App();
+    const stack = new BowspiritObservabilityStack(app, 'TestObsStack', {
+      env: { account: '111111111111', region: 'us-east-1' },
+      alertEmail: 'ops@example.com',
+      httpApiId: 'testapi123',
+      tableName: 'bowspirit-blackjack-balances',
+      coreLambdaNames: ['fn-a', 'fn-b'],
+      interactiveLambdaNames: ['fn-a'],
+      authLambdaNames: ['fn-auth'],
+      logGroupNames: ['lg-a', 'lg-b'],
+    });
+
+    const template = Template.fromStack(stack);
+
+    template.hasResourceProperties('AWS::SNS::Topic', {
+      TopicName: 'bowspirit-ops-alerts',
+    });
+
+    template.hasResourceProperties('AWS::CloudWatch::Dashboard', {
+      DashboardName: 'BowspiritTech-Operations',
+    });
+
+    const alarms = template.findResources('AWS::CloudWatch::Alarm');
+    const alarmList = Object.values(alarms);
+    expect(alarmList).toHaveLength(6);
+    expect(alarmList.length).toBeLessThanOrEqual(10); // AWS Free Tier limit
+
+    for (const alarm of alarmList) {
+      expect(alarm.Properties.EvaluationPeriods).toBe(3);
+      expect(alarm.Properties.DatapointsToAlarm).toBe(2);
+      expect(alarm.Properties.TreatMissingData).toBe('notBreaching');
+      expect(Array.isArray(alarm.Properties.AlarmActions)).toBe(true);
+      expect(alarm.Properties.AlarmActions.length).toBeGreaterThanOrEqual(1);
+    }
   });
 });

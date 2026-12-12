@@ -10,7 +10,7 @@ A phased plan designed to **ship live early** while progressively building real-
 | :--- | :--- | :--- |
 | **Frontend** | React 19 + Vite 6 + TypeScript | Fast code-split SPA deployed to private S3 + CloudFront OAC |
 | **Backend** | AWS Lambda (Node.js 22, ARM64) + TypeScript | Shared `@bowspirit/shared` contracts with frontend; pay-per-use |
-| **Infrastructure as Code** | AWS CDK v2 (TypeScript) | Type-safe stacks (`Auth`, `Cert`, `Web`, `Cicd`, `Game`) + assertion tests |
+| **Infrastructure as Code** | AWS CDK v2 (TypeScript) | Type-safe stacks (`Auth`, `Cert`, `Web`, `Cicd`, `Game`, `Observability`) + assertion tests |
 | **Testing** | Vitest + `aws-cdk-lib/assertions` | Pure game engine tests, geometry invariants, and CDK security checks |
 | **CI/CD** | GitHub Actions + AWS OIDC | Keyless deployments pinned to immutable GitHub repo IDs (zero static keys) |
 | **Data & Auth** | Cognito + DynamoDB + Private S3 + EventBridge + SNS | True server-gated content, sparse-GSI cron refills, email signup alerts |
@@ -43,8 +43,8 @@ A phased plan designed to **ship live early** while progressively building real-
 - [ ] Dedicated `gaming.bowspirittech.com` subdomain (ACM SAN + CloudFront alias + Cloudflare CNAME)
 - [ ] Additional casino / arcade games on the shared ledger (e.g., Roulette / Baccarat)
 
-### Phase 3 — Observability, FinTech Ledger & Next Experiments 📋 Planned
-- [ ] **CloudWatch Observability Stack** — Operational dashboard + Lambda/API Gateway error alarms wired into SNS
+### Phase 3 — Observability, FinTech Ledger & Next Experiments 🚧 In Progress
+- [x] **CloudWatch Observability Stack (`BowspiritObservabilityStack`)** — Operational dashboard (`BowspiritTech-Operations`), Logs Insights error widget, and 6 Free-Tier M-of-N alarms (API 5xx/4xx, Lambda errors, P99 tail latency, DynamoDB throttles) wired to dedicated SNS ops topic
 - [ ] **FinTech Double-Entry Ledger Sandbox** — Immutable debits/credits, idempotency keys, reconciliation reports
 - [ ] **AI / Automation Experiment** — Optional Amazon Bedrock architecture assistant or workflow demo
 
