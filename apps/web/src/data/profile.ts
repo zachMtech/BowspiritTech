@@ -50,7 +50,7 @@ export const PROFILE = {
   name: 'Zachary Miller',
   heroGreeting: "Hey, I'm Zach Miller.",
   role: 'Senior Software Engineer & Systems Architect',
-  heroSubtitle: 'I build manufacturing, warehouse, and SQL-heavy systems—and this is my AWS playground.',
+  heroSubtitle: 'I build manufacturing, warehouse, and SQL-heavy systems—and this is my live AWS portfolio.',
   tagline: 'SQL & Database Specialist · ERP / MES / WMS Architecture · Full-Stack TypeScript & .NET',
   location: 'Apollo Beach / Tampa Bay Area, FL',
   email: 'zachary.miller18@gmail.com',

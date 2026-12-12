@@ -57,9 +57,54 @@ interface BlackjackTableProps {
   onOpenAuth: (step: 'email' | 'signup' | 'signin') => void;
 }
 
+interface GuestSavedState {
+  balance: number;
+  handsPlayed: number;
+  handsWon: number;
+  peakBalance: number;
+  lockedAfterWin: boolean;
+  lastWinProfit: number;
+}
+
 const STARTING_CREDITS = 1000;
 const BET_OPTIONS = [25, 50, 100, 250, 500];
 const GAME_API_URL = (import.meta.env.VITE_GAME_API_URL || '').replace(/\/+$/, '');
+const GUEST_STORAGE_KEY = 'bowspirit_bj_guest_v1';
+
+function loadGuestState(): GuestSavedState | null {
+  try {
+    const raw = localStorage.getItem(GUEST_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<GuestSavedState>;
+    if (typeof parsed.balance !== 'number' || typeof parsed.handsPlayed !== 'number') return null;
+    return {
+      balance: parsed.balance,
+      handsPlayed: parsed.handsPlayed,
+      handsWon: parsed.handsWon ?? 0,
+      peakBalance: parsed.peakBalance ?? Math.max(STARTING_CREDITS, parsed.balance),
+      lockedAfterWin: Boolean(parsed.lockedAfterWin),
+      lastWinProfit: parsed.lastWinProfit ?? 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveGuestState(state: GuestSavedState) {
+  try {
+    localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearGuestState() {
+  try {
+    localStorage.removeItem(GUEST_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+}
 
 const SUIT_SYMBOLS: Record<Suit, { symbol: string; red: boolean }> = {
   S: { symbol: '♠', red: false },
@@ -139,19 +184,24 @@ function PlayingCard({ card }: { card: Card | { hidden: true } }) {
 export function BlackjackTable({ onOpenAuth }: BlackjackTableProps) {
   const { user, getIdToken } = useAuth();
 
+  // Initialize from saved guest session if unauthenticated so earnings/losses persist across nav/refresh
+  const initialGuest = !user ? loadGuestState() : null;
+
   // Shared display state
-  const [balance, setBalance] = useState(STARTING_CREDITS);
+  const [balance, setBalance] = useState(initialGuest?.balance ?? STARTING_CREDITS);
   const [bet, setBet] = useState(100);
-  const [handsPlayed, setHandsPlayed] = useState(0);
-  const [handsWon, setHandsWon] = useState(0);
-  const [peakBalance, setPeakBalance] = useState(STARTING_CREDITS);
+  const [handsPlayed, setHandsPlayed] = useState(initialGuest?.handsPlayed ?? 0);
+  const [handsWon, setHandsWon] = useState(initialGuest?.handsWon ?? 0);
+  const [peakBalance, setPeakBalance] = useState(initialGuest?.peakBalance ?? STARTING_CREDITS);
   const [hand, setHand] = useState<HandView | null>(null);
   const [lastRefillAt, setLastRefillAt] = useState<string | null>(null);
 
   // Guest trial state (locks further hands once guest wins a hand!)
   const [guestDeck, setGuestDeck] = useState<Card[]>([]);
   const [guestDealerFull, setGuestDealerFull] = useState<Card[]>([]);
-  const [guestWonProfit, setGuestWonProfit] = useState<number | null>(null);
+  const [guestWonProfit, setGuestWonProfit] = useState<number | null>(
+    initialGuest?.lockedAfterWin ? initialGuest.lastWinProfit : null,
+  );
 
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [busy, setBusy] = useState(false);
@@ -174,14 +224,21 @@ export function BlackjackTable({ onOpenAuth }: BlackjackTableProps) {
   }, []);
 
   const syncServerProfile = useCallback(
-    async (carryoverWin?: number | null) => {
+    async (carryover?: GuestSavedState | null) => {
       if (!user || !GAME_API_URL) return;
       setBusy(true);
       setError(null);
       try {
         const token = await getIdToken();
         if (!token) return;
-        const query = carryoverWin && carryoverWin > 0 ? `?guestWin=${Math.floor(carryoverWin)}` : '';
+        const params = new URLSearchParams();
+        if (carryover && carryover.handsPlayed > 0) {
+          params.set('guestBalance', String(Math.floor(carryover.balance)));
+          params.set('guestHandsPlayed', String(Math.floor(carryover.handsPlayed)));
+          params.set('guestHandsWon', String(Math.floor(carryover.handsWon)));
+          params.set('guestPeakBalance', String(Math.floor(carryover.peakBalance)));
+        }
+        const query = params.toString() ? `?${params.toString()}` : '';
         const res = await fetch(`${GAME_API_URL}/blackjack/profile${query}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -196,8 +253,10 @@ export function BlackjackTable({ onOpenAuth }: BlackjackTableProps) {
         setPeakBalance(data.peakBalance);
         setLastRefillAt(data.lastRefillAt);
         setHand(data.hand);
-        if (carryoverWin) {
+        if (carryover) {
+          clearGuestState();
           setGuestWonProfit(null);
+          void fetchLeaderboard();
         }
       } catch {
         setError('Could not reach the Blackjack AWS API.');
@@ -205,7 +264,7 @@ export function BlackjackTable({ onOpenAuth }: BlackjackTableProps) {
         setBusy(false);
       }
     },
-    [user, getIdToken],
+    [user, getIdToken, fetchLeaderboard],
   );
 
   useEffect(() => {
@@ -214,13 +273,15 @@ export function BlackjackTable({ onOpenAuth }: BlackjackTableProps) {
 
   useEffect(() => {
     if (user && GAME_API_URL) {
-      void syncServerProfile(guestWonProfit);
+      const savedGuest = loadGuestState();
+      void syncServerProfile(savedGuest);
     } else if (!user) {
-      // Reset to fresh guest table on sign out
-      setBalance(STARTING_CREDITS);
-      setHandsPlayed(0);
-      setHandsWon(0);
-      setPeakBalance(STARTING_CREDITS);
+      const savedGuest = loadGuestState();
+      setBalance(savedGuest?.balance ?? STARTING_CREDITS);
+      setHandsPlayed(savedGuest?.handsPlayed ?? 0);
+      setHandsWon(savedGuest?.handsWon ?? 0);
+      setPeakBalance(savedGuest?.peakBalance ?? STARTING_CREDITS);
+      setGuestWonProfit(savedGuest?.lockedAfterWin ? savedGuest.lastWinProfit : null);
       setHand(null);
       setLastRefillAt(null);
       setError(null);
@@ -291,14 +352,29 @@ export function BlackjackTable({ onOpenAuth }: BlackjackTableProps) {
     const nextBalance = currentBalanceAfterBet + payout;
     const won = isWinOutcome(status);
     const dFinal = evalCards(dealerCards);
+    const nextHandsPlayed = handsPlayed + 1;
+    const nextHandsWon = handsWon + (won ? 1 : 0);
+    const nextPeak = Math.max(peakBalance, nextBalance);
+    const winProfit = won ? payout - wager : 0;
 
     setBalance(nextBalance);
-    setHandsPlayed((n) => n + 1);
+    setHandsPlayed(nextHandsPlayed);
+    setHandsWon(nextHandsWon);
     if (won) {
-      setHandsWon((n) => n + 1);
-      setGuestWonProfit(payout - wager);
+      setGuestWonProfit(winProfit);
     }
-    setPeakBalance((p) => Math.max(p, nextBalance));
+    setPeakBalance(nextPeak);
+
+    // Persist exact guest earnings/losses across navigation & email confirmation
+    saveGuestState({
+      balance: nextBalance,
+      handsPlayed: nextHandsPlayed,
+      handsWon: nextHandsWon,
+      peakBalance: nextPeak,
+      lockedAfterWin: won,
+      lastWinProfit: winProfit,
+    });
+
     setHand({
       bet: wager,
       playerCards,

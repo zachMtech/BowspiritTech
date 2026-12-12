@@ -70,11 +70,18 @@ function formatProfileResponse(record: PlayerRecord, hand?: HandView | null) {
   };
 }
 
+interface GuestCarryover {
+  balance?: number;
+  handsPlayed?: number;
+  handsWon?: number;
+  peakBalance?: number;
+}
+
 async function getOrCreatePlayer(
   userId: string,
   email: string,
   name: string,
-  guestCarryoverWin?: number,
+  guestCarryover?: GuestCarryover,
 ): Promise<PlayerRecord> {
   const existing = await ddb.send(
     new GetCommand({
@@ -87,12 +94,26 @@ async function getOrCreatePlayer(
     return existing.Item as PlayerRecord;
   }
 
-  // Optional welcome bonus if the player just won their first guest hand (capped cleanly)
-  const bonus =
-    typeof guestCarryoverWin === 'number' && Number.isFinite(guestCarryoverWin) && guestCarryoverWin > 0
-      ? Math.min(Math.floor(guestCarryoverWin), MAX_BET)
-      : 0;
-  const initialBalance = STARTING_CREDITS + bonus;
+  // Carry over a brand-new player's guest trial balance & stats (clamped server-side for safety)
+  const hasGuestCarryover =
+    guestCarryover &&
+    typeof guestCarryover.balance === 'number' &&
+    Number.isFinite(guestCarryover.balance) &&
+    typeof guestCarryover.handsPlayed === 'number' &&
+    guestCarryover.handsPlayed > 0;
+
+  const initialBalance = hasGuestCarryover
+    ? Math.max(0, Math.min(Math.floor(guestCarryover.balance!), 2500))
+    : STARTING_CREDITS;
+  const handsPlayed = hasGuestCarryover
+    ? Math.max(1, Math.min(Math.floor(guestCarryover.handsPlayed!), 25))
+    : 0;
+  const handsWon = hasGuestCarryover
+    ? Math.max(0, Math.min(Math.floor(guestCarryover.handsWon ?? 0), handsPlayed))
+    : 0;
+  const peakBalance = hasGuestCarryover
+    ? Math.max(initialBalance, Math.min(Math.floor(guestCarryover.peakBalance ?? initialBalance), 2500))
+    : initialBalance;
   const now = new Date().toISOString();
 
   const fresh: PlayerRecord = {
@@ -100,9 +121,10 @@ async function getOrCreatePlayer(
     email,
     name,
     balance: initialBalance,
-    handsPlayed: bonus > 0 ? 1 : 0,
-    handsWon: bonus > 0 ? 1 : 0,
-    peakBalance: initialBalance,
+    handsPlayed,
+    handsWon,
+    peakBalance,
+    ...(initialBalance <= 0 ? { outOfCredits: 'YES' as const } : {}),
     lastPlayedAt: now,
   };
 
@@ -234,9 +256,17 @@ export const handler = async (
 
   try {
     if (routeKey === 'GET /blackjack/profile') {
-      const guestWinParam = event.queryStringParameters?.guestWin;
-      const guestWin = guestWinParam ? Number(guestWinParam) : undefined;
-      const player = await getOrCreatePlayer(userId, email, name, guestWin);
+      const qs = event.queryStringParameters ?? {};
+      const guestCarryover: GuestCarryover | undefined =
+        qs.guestBalance !== undefined && qs.guestHandsPlayed !== undefined
+          ? {
+              balance: Number(qs.guestBalance),
+              handsPlayed: Number(qs.guestHandsPlayed),
+              handsWon: qs.guestHandsWon !== undefined ? Number(qs.guestHandsWon) : 0,
+              peakBalance: qs.guestPeakBalance !== undefined ? Number(qs.guestPeakBalance) : undefined,
+            }
+          : undefined;
+      const player = await getOrCreatePlayer(userId, email, name, guestCarryover);
       return json(200, formatProfileResponse(player));
     }
 
