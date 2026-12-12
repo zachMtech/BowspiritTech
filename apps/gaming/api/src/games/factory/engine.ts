@@ -147,8 +147,8 @@ export const SHOP_UPGRADE_LIST: ShopUpgradeSpec[] = [
   SHOP_UPGRADES.edi_automation,
 ];
 
-export const BASE_DAILY_CAPACITY = 6;
-export const BASE_DAILY_OVERHEAD = 25;
+export const BASE_DAILY_CAPACITY = 0;
+export const BASE_DAILY_OVERHEAD = 25; // Building lease (credits/day)
 export const MAX_ACTIVE_CONTRACTS = 3;
 export const CUT_OPTIMIZER_CYCLE = 4;
 
@@ -176,6 +176,7 @@ export interface FactoryActionInput {
   roleId?: EmployeeRoleId;
   employeeId?: string;
   upgradeId?: UpgradeId;
+  confirmation?: string;
 }
 
 export type FactoryActionResult =
@@ -221,7 +222,8 @@ export function recalculateFactoryStats(factory: FactoryState): void {
     maxContracts += spec.contractSlotBonus;
   }
 
-  factory.dailyCapacity = capacity;
+  // Shop floor cannot operate without at least one employee on staff
+  factory.dailyCapacity = factory.employees.length > 0 ? capacity : 0;
   factory.dailyPayroll = payroll;
   factory.maxActiveContracts = maxContracts;
 }
@@ -231,10 +233,11 @@ export function recalculateFactoryStats(factory: FactoryState): void {
  */
 export function normalizeFactoryState(raw: Partial<FactoryState>): FactoryState {
   const base = createInitialFactoryState();
+  const hasEmployeesArray = Array.isArray(raw.employees);
   const merged: FactoryState = {
     ...base,
     ...raw,
-    employees: Array.isArray(raw.employees) ? raw.employees : [],
+    employees: hasEmployeesArray ? raw.employees! : base.employees,
     upgrades: Array.isArray(raw.upgrades) ? raw.upgrades : [],
     yieldProgress: typeof raw.yieldProgress === 'number' ? raw.yieldProgress : 0,
     totalPayrollPaid: typeof raw.totalPayrollPaid === 'number' ? raw.totalPayrollPaid : 0,
@@ -340,12 +343,21 @@ export function generateContractBoard(day: number, shopCapacity = BASE_DAILY_CAP
 
 export function createInitialFactoryState(): FactoryState {
   const now = new Date().toISOString();
+  const starterApprentice = {
+    employeeId: makeId('EMP'),
+    roleId: 'apprentice' as const,
+    name: CREW_NAMES[0],
+    hiredOnDay: 1,
+  };
+  const starterCapacity = EMPLOYEE_ROLES.apprentice.capacityBonus;
+  const starterPayroll = EMPLOYEE_ROLES.apprentice.dailySalary;
+
   return {
     day: 1,
-    dailyCapacity: BASE_DAILY_CAPACITY,
+    dailyCapacity: starterCapacity,
     builtToday: 0,
     dailyOverhead: BASE_DAILY_OVERHEAD,
-    dailyPayroll: 0,
+    dailyPayroll: starterPayroll,
     maxActiveContracts: MAX_ACTIVE_CONTRACTS,
     rawInventory: {
       american_particle_board: 2,
@@ -358,9 +370,9 @@ export function createInitialFactoryState(): FactoryState {
       tier3: 0,
     },
     openPOs: [],
-    availableContracts: generateContractBoard(1, BASE_DAILY_CAPACITY),
+    availableContracts: generateContractBoard(1, starterCapacity),
     activeContracts: [],
-    employees: [],
+    employees: [starterApprentice],
     upgrades: [],
     yieldProgress: 0,
     contractsCompleted: 0,
@@ -373,7 +385,7 @@ export function createInitialFactoryState(): FactoryState {
         id: makeId('EVT'),
         day: 1,
         type: 'SHIFT_CLOSED',
-        summary: 'Factory opened on Day 1 with 2 starter sheets of American Particle Board.',
+        summary: `Factory opened on Day 1 with 1 starter Shop Apprentice (${starterApprentice.name}), 2 sheets of American Particle Board, and a ${BASE_DAILY_OVERHEAD} cr/day building lease.`,
         timestamp: now,
       },
     ],
@@ -463,6 +475,13 @@ export function applyFactoryAction(
     }
     if (!Number.isFinite(qty) || qty < 1) {
       return { ok: false, statusCode: 400, error: 'Build quantity must be at least 1 cabinet.' };
+    }
+    if (factory.employees.length === 0) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: 'At least 1 employee is required on staff to build cabinets. Hire crew below to reopen production.',
+      };
     }
 
     const remainingCapacity = factory.dailyCapacity - factory.builtToday;
@@ -777,14 +796,14 @@ export function applyFactoryAction(
     const payrollPart = factory.dailyPayroll > 0 ? ` + payroll -${payrollPaid} cr` : '';
     pushFactoryEvent(factory, {
       type: 'SHIFT_CLOSED',
-      summary: `Day ${factory.day} shift started. Overhead -${overheadPaid} cr${payrollPart}; capacity reset to ${factory.dailyCapacity}.`,
+      summary: `Day ${factory.day} shift started. Building lease -${overheadPaid} cr${payrollPart}; capacity reset to ${factory.dailyCapacity}.`,
       deltaCredits: paidOperating > 0 ? -paidOperating : undefined,
     });
 
     const burnLabel =
       factory.dailyPayroll > 0
-        ? `burn -${paidOperating} cr (${overheadPaid} overhead + ${payrollPaid} payroll)`
-        : `overhead -${overheadPaid} cr`;
+        ? `burn -${paidOperating} cr (${overheadPaid} lease + ${payrollPaid} payroll)`
+        : `building lease -${overheadPaid} cr`;
 
     const notice =
       notes.length > 0
@@ -796,6 +815,25 @@ export function applyFactoryAction(
       factory,
       newBalance,
       notice,
+    };
+  }
+
+  if (action === 'reset_factory') {
+    const confirmText = String(input.confirmation ?? '').trim().toLowerCase();
+    if (confirmText !== 'reset') {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: 'Type "reset" to confirm resetting your Cabinet Factory back to Day 1.',
+      };
+    }
+
+    const fresh = createInitialFactoryState();
+    return {
+      ok: true,
+      factory: fresh,
+      newBalance: currentBalance,
+      notice: 'Cabinet Factory reset to Day 1 with 1 starter Shop Apprentice. Your shared credit balance was preserved.',
     };
   }
 

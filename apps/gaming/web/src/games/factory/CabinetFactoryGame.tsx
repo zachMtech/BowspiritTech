@@ -14,11 +14,13 @@ import {
   Lock,
   Package,
   RefreshCw,
+  RotateCcw,
   ShoppingCart,
   Truck,
   UserMinus,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import type {
   EmployeeRoleSpec,
@@ -78,6 +80,8 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [resetInput, setResetInput] = useState('');
 
   const loadState = useCallback(async () => {
     if (!user || !apiUrl) return;
@@ -286,9 +290,10 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
           </div>
           <div className="factory-kpi">
             <span className="factory-kpi-label">DAILY BURN</span>
-            <strong style={{ color: dailyPayroll > 0 ? 'var(--amber)' : 'var(--text)' }}>
-              -{totalDailyBurn} cr/d
-            </strong>
+            <strong style={{ color: 'var(--amber)' }}>-{totalDailyBurn} cr/d</strong>
+            <span className="factory-kpi-label" style={{ letterSpacing: '0.02em' }}>
+              {factory.dailyOverhead} lease + {dailyPayroll} payroll
+            </span>
           </div>
           <div className="factory-kpi">
             <span className="factory-kpi-label">CREW · UPGRADES</span>
@@ -318,6 +323,19 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
               Check 10m Refill
             </button>
           )}
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy}
+            onClick={() => {
+              setResetInput('');
+              setResetModalOpen(true);
+            }}
+            title="Reset your Cabinet Factory back to Day 1"
+          >
+            <RotateCcw size={14} />
+            Reset Plant
+          </button>
           <button
             type="button"
             className="btn btn-primary"
@@ -471,6 +489,15 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
             <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-subtle)', marginBottom: 8 }}>
               RAW SHEETS ON HAND → BUILD CABINETS
             </div>
+            {employees.length === 0 && (
+              <div className="auth-banner auth-banner-error" style={{ marginBottom: 10 }}>
+                <AlertTriangle size={15} />
+                <span>
+                  Shop floor paused — at least <strong>1 employee</strong> is required on staff to build cabinets.
+                  Hire crew below to resume production.
+                </span>
+              </div>
+            )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {materials.map((mat) => {
                 const onHand = factory.rawInventory[mat.id] ?? 0;
@@ -676,11 +703,18 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
           <div className="card-top">
             <span className="badge badge-cyan mono">
               <Users size={12} />
-              4. Shop Crew &amp; Daily Payroll
+              4. Shop Crew, Payroll &amp; Lease
             </span>
             <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--amber)' }}>
-              Payroll: -{dailyPayroll} cr/day (+{factory.dailyOverhead} base)
+              Burn: -{totalDailyBurn} cr/day
             </span>
+          </div>
+
+          <div className="factory-row mono" style={{ borderColor: 'rgba(245, 158, 11, 0.35)' }}>
+            <span>
+              <strong>Building Lease</strong> · Fixed shop rent (minimum daily burn)
+            </span>
+            <span style={{ color: 'var(--amber)', fontWeight: 700 }}>-{factory.dailyOverhead} cr/d</span>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -735,7 +769,8 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
             </div>
             {employees.length === 0 ? (
               <p className="card-summary" style={{ fontSize: '0.8rem' }}>
-                Solo owner-operator shop. Hire crew above to expand capacity, contract slots, and margins!
+                No crew on staff! You still pay the <strong>{factory.dailyOverhead} cr/day building lease</strong>,
+                and you need at least 1 employee hired to build cabinets.
               </p>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -858,6 +893,96 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
           ))}
         </div>
       </div>
+
+      {resetModalOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="factory-reset-title"
+          onClick={() => !busy && setResetModalOpen(false)}
+        >
+          <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="modal-close"
+              aria-label="Close reset dialog"
+              disabled={busy}
+              onClick={() => setResetModalOpen(false)}
+            >
+              <X size={18} />
+            </button>
+
+            <div className="auth-card" style={{ gap: 14 }}>
+              <div className="auth-card-header">
+                <span className="badge badge-amber mono" style={{ width: 'fit-content' }}>
+                  <AlertTriangle size={12} />
+                  Confirm Plant Reset
+                </span>
+                <h3 id="factory-reset-title">Reset Cabinet Factory to Day 1?</h3>
+                <p className="card-summary" style={{ fontSize: '0.86rem', margin: 0 }}>
+                  This clears your current day, inventory, open POs, active contracts, hired crew, shop upgrades,
+                  and factory P&amp;L, and restarts Day 1 with 1 starter Shop Apprentice and 2 sheets of American
+                  Particle Board. <strong>Your shared Bowspirit Credits wallet balance stays intact.</strong>
+                </p>
+              </div>
+
+              <form
+                className="auth-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (resetInput.trim().toLowerCase() !== 'reset' || busy) return;
+                  void sendAction({ action: 'reset_factory', confirmation: resetInput.trim() }).then(() => {
+                    setResetModalOpen(false);
+                    setResetInput('');
+                  });
+                }}
+              >
+                <label className="field">
+                  <span>
+                    Type <strong className="mono">reset</strong> below to confirm
+                  </span>
+                  <input
+                    type="text"
+                    value={resetInput}
+                    onChange={(e) => setResetInput(e.target.value)}
+                    placeholder="reset"
+                    autoComplete="off"
+                    autoFocus
+                  />
+                </label>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={busy}
+                    onClick={() => setResetModalOpen(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={busy || resetInput.trim().toLowerCase() !== 'reset'}
+                    style={{
+                      background:
+                        resetInput.trim().toLowerCase() === 'reset'
+                          ? 'linear-gradient(135deg, #f43f5e, #e11d48)'
+                          : undefined,
+                      color: resetInput.trim().toLowerCase() === 'reset' ? '#ffffff' : undefined,
+                      opacity: resetInput.trim().toLowerCase() === 'reset' ? 1 : 0.45,
+                    }}
+                  >
+                    <RotateCcw size={14} />
+                    {busy ? 'Resetting…' : 'Reset Cabinet Factory'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

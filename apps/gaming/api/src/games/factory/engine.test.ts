@@ -2,7 +2,6 @@ import type { FactoryState } from '@bowspirit/shared/gaming';
 import { describe, expect, it } from 'vitest';
 import {
   applyFactoryAction,
-  BASE_DAILY_CAPACITY,
   BASE_DAILY_OVERHEAD,
   createInitialFactoryState,
   EMPLOYEE_ROLES,
@@ -12,17 +11,22 @@ import {
   SHOP_UPGRADES,
 } from './engine.js';
 
+const STARTER_CAPACITY = EMPLOYEE_ROLES.apprentice.capacityBonus;
+const STARTER_PAYROLL = EMPLOYEE_ROLES.apprentice.dailySalary;
+
 describe('Cabinet Factory engine', () => {
-  it('initializes Day 1 with 2 starter American Particle Board sheets and 4 contracts', () => {
+  it('initializes Day 1 with 1 starter Shop Apprentice, 2 starter sheets, 25 cr/day lease, and 4 contracts', () => {
     const state = createInitialFactoryState();
     expect(state.day).toBe(1);
+    expect(state.employees).toHaveLength(1);
+    expect(state.employees[0].roleId).toBe('apprentice');
     expect(state.rawInventory.american_particle_board).toBe(2);
     expect(state.rawInventory.vietnamese_plywood).toBe(0);
     expect(state.rawInventory.american_plywood).toBe(0);
     expect(state.availableContracts).toHaveLength(4);
-    expect(state.dailyCapacity).toBe(BASE_DAILY_CAPACITY);
+    expect(state.dailyCapacity).toBe(STARTER_CAPACITY);
     expect(state.dailyOverhead).toBe(BASE_DAILY_OVERHEAD);
-    expect(state.dailyPayroll).toBe(0);
+    expect(state.dailyPayroll).toBe(STARTER_PAYROLL);
     expect(state.maxActiveContracts).toBe(MAX_ACTIVE_CONTRACTS);
   });
 
@@ -86,7 +90,7 @@ describe('Cabinet Factory engine', () => {
     });
   });
 
-  describe('build_cabinets', () => {
+  describe('build_cabinets & employee requirement', () => {
     it('consumes raw sheets, increments finished tier inventory, and enforces daily shop capacity', () => {
       const state = createInitialFactoryState();
       state.rawInventory.american_plywood = 10;
@@ -94,14 +98,14 @@ describe('Cabinet Factory engine', () => {
       const buildRes = applyFactoryAction(state, 500, {
         action: 'build_cabinets',
         materialId: 'american_plywood',
-        quantity: BASE_DAILY_CAPACITY,
+        quantity: STARTER_CAPACITY,
       });
       expect(buildRes.ok).toBe(true);
       if (!buildRes.ok) return;
 
-      expect(buildRes.factory.rawInventory.american_plywood).toBe(10 - BASE_DAILY_CAPACITY);
-      expect(buildRes.factory.finishedInventory.tier3).toBe(BASE_DAILY_CAPACITY);
-      expect(buildRes.factory.builtToday).toBe(BASE_DAILY_CAPACITY);
+      expect(buildRes.factory.rawInventory.american_plywood).toBe(10 - STARTER_CAPACITY);
+      expect(buildRes.factory.finishedInventory.tier3).toBe(STARTER_CAPACITY);
+      expect(buildRes.factory.builtToday).toBe(STARTER_CAPACITY);
 
       const overCapacity = applyFactoryAction(buildRes.factory, 500, {
         action: 'build_cabinets',
@@ -109,6 +113,40 @@ describe('Cabinet Factory engine', () => {
         quantity: 1,
       });
       expect(overCapacity.ok).toBe(false);
+    });
+
+    it('blocks building cabinets when 0 employees are on staff (even with WMS Scanners installed)', () => {
+      let state = createInitialFactoryState();
+      state.rawInventory.american_particle_board = 5;
+
+      const upgraded = applyFactoryAction(state, 1000, {
+        action: 'buy_upgrade',
+        upgradeId: 'wms_scanners',
+      });
+      expect(upgraded.ok).toBe(true);
+      if (!upgraded.ok) return;
+      state = upgraded.factory;
+      expect(state.dailyCapacity).toBe(STARTER_CAPACITY + SHOP_UPGRADES.wms_scanners.capacityBonus);
+
+      // Release starter apprentice -> 0 crew -> 0 capacity
+      const fired = applyFactoryAction(state, 400, {
+        action: 'fire_employee',
+        employeeId: state.employees[0].employeeId,
+      });
+      expect(fired.ok).toBe(true);
+      if (!fired.ok) return;
+      expect(fired.factory.employees).toHaveLength(0);
+      expect(fired.factory.dailyCapacity).toBe(0);
+
+      const buildAttempt = applyFactoryAction(fired.factory, 400, {
+        action: 'build_cabinets',
+        materialId: 'american_particle_board',
+        quantity: 1,
+      });
+      expect(buildAttempt.ok).toBe(false);
+      if (!buildAttempt.ok) {
+        expect(buildAttempt.error).toContain('At least 1 employee is required');
+      }
     });
   });
 
@@ -186,7 +224,7 @@ describe('Cabinet Factory engine', () => {
     });
   });
 
-  describe('Part 2: Employees, Payroll & CapEx Upgrades', () => {
+  describe('Part 2: Employees, Payroll, Building Lease & CapEx Upgrades', () => {
     it('hires and fires crew, adjusting daily capacity and daily payroll accurately', () => {
       const initial = createInitialFactoryState();
 
@@ -198,34 +236,36 @@ describe('Cabinet Factory engine', () => {
       if (!hired.ok) return;
 
       expect(hired.newBalance).toBe(1000 - EMPLOYEE_ROLES.cnc_operator.hireCost);
-      expect(hired.factory.employees).toHaveLength(1);
+      expect(hired.factory.employees).toHaveLength(2);
       expect(hired.factory.dailyCapacity).toBe(
-        BASE_DAILY_CAPACITY + EMPLOYEE_ROLES.cnc_operator.capacityBonus,
+        STARTER_CAPACITY + EMPLOYEE_ROLES.cnc_operator.capacityBonus,
       );
-      expect(hired.factory.dailyPayroll).toBe(EMPLOYEE_ROLES.cnc_operator.dailySalary);
+      expect(hired.factory.dailyPayroll).toBe(
+        STARTER_PAYROLL + EMPLOYEE_ROLES.cnc_operator.dailySalary,
+      );
 
-      // Advance shift: deducts overhead + payroll
+      // Advance shift: deducts 25 cr building lease + combined payroll
       const day2 = applyFactoryAction(hired.factory, hired.newBalance, { action: 'next_day' });
       expect(day2.ok).toBe(true);
       if (!day2.ok) return;
-      expect(day2.newBalance).toBe(
-        hired.newBalance - BASE_DAILY_OVERHEAD - EMPLOYEE_ROLES.cnc_operator.dailySalary,
-      );
-      expect(day2.factory.totalPayrollPaid).toBe(EMPLOYEE_ROLES.cnc_operator.dailySalary);
+      const expectedPayroll = STARTER_PAYROLL + EMPLOYEE_ROLES.cnc_operator.dailySalary;
+      expect(day2.newBalance).toBe(hired.newBalance - BASE_DAILY_OVERHEAD - expectedPayroll);
+      expect(day2.factory.totalPayrollPaid).toBe(expectedPayroll);
 
-      // Fire employee: payroll drops back to 0 and capacity returns to base
+      // Fire CNC operator: returns to starter apprentice payroll & capacity
+      const cncEmp = day2.factory.employees.find((e) => e.roleId === 'cnc_operator')!;
       const fired = applyFactoryAction(day2.factory, day2.newBalance, {
         action: 'fire_employee',
-        employeeId: day2.factory.employees[0].employeeId,
+        employeeId: cncEmp.employeeId,
       });
       expect(fired.ok).toBe(true);
       if (!fired.ok) return;
-      expect(fired.factory.employees).toHaveLength(0);
-      expect(fired.factory.dailyPayroll).toBe(0);
-      expect(fired.factory.dailyCapacity).toBe(BASE_DAILY_CAPACITY);
+      expect(fired.factory.employees).toHaveLength(1);
+      expect(fired.factory.dailyPayroll).toBe(STARTER_PAYROLL);
+      expect(fired.factory.dailyCapacity).toBe(STARTER_CAPACITY);
     });
 
-    it('logs PAYROLL_SHORTFALL without dropping below 0 when cash cannot cover payroll', () => {
+    it('logs PAYROLL_SHORTFALL without dropping below 0 when cash cannot cover lease + payroll', () => {
       const state = createInitialFactoryState();
       const hired = applyFactoryAction(state, 500, {
         action: 'hire_employee',
@@ -234,7 +274,6 @@ describe('Cabinet Factory engine', () => {
       expect(hired.ok).toBe(true);
       if (!hired.ok) return;
 
-      // Balance left is 80, but overhead (25) + payroll (110) = 135
       const next = applyFactoryAction(hired.factory, 50, { action: 'next_day' });
       expect(next.ok).toBe(true);
       if (!next.ok) return;
@@ -264,8 +303,8 @@ describe('Cabinet Factory engine', () => {
       expect(next.ok).toBe(true);
       if (!next.ok) return;
 
-      // 200 * 0.75 = 150 chargeback + 25 overhead + 85 payroll = 260 total deducted
-      expect(next.newBalance).toBe(1000 - 25 - 85 - 150);
+      // 25 lease + 35 apprentice + 85 edi_coordinator + 150 (200 * 0.75) chargeback = 295
+      expect(next.newBalance).toBe(1000 - 25 - 35 - 85 - 150);
     });
 
     it('In-House 2D Cut Optimizer recovers 1 raw sheet every 4 cabinets built', () => {
@@ -347,6 +386,33 @@ describe('Cabinet Factory engine', () => {
       expect(shipped.newBalance).toBe(balance + expectedBonusPayout);
     });
 
+    it('resets the factory back to Day 1 only when "reset" is confirmed, preserving shared balance', () => {
+      const state = createInitialFactoryState();
+      state.day = 9;
+      state.contractsCompleted = 14;
+      state.upgrades = ['cut_optimizer', 'wms_scanners'];
+
+      const rejected = applyFactoryAction(state, 2450, {
+        action: 'reset_factory',
+        confirmation: 'nope',
+      });
+      expect(rejected.ok).toBe(false);
+
+      const confirmed = applyFactoryAction(state, 2450, {
+        action: 'reset_factory',
+        confirmation: '  RESET ',
+      });
+      expect(confirmed.ok).toBe(true);
+      if (!confirmed.ok) return;
+
+      expect(confirmed.newBalance).toBe(2450);
+      expect(confirmed.factory.day).toBe(1);
+      expect(confirmed.factory.contractsCompleted).toBe(0);
+      expect(confirmed.factory.upgrades).toEqual([]);
+      expect(confirmed.factory.employees).toHaveLength(1);
+      expect(confirmed.factory.employees[0].roleId).toBe('apprentice');
+    });
+
     it('migrates legacy Part 1 DynamoDB states safely via normalizeFactoryState', () => {
       const legacy = {
         day: 4,
@@ -367,12 +433,12 @@ describe('Cabinet Factory engine', () => {
 
       const hydrated = normalizeFactoryState(legacy);
       expect(hydrated.day).toBe(4);
-      expect(hydrated.employees).toEqual([]);
+      expect(hydrated.employees).toHaveLength(1);
+      expect(hydrated.employees[0].roleId).toBe('apprentice');
       expect(hydrated.upgrades).toEqual([]);
-      expect(hydrated.dailyPayroll).toBe(0);
+      expect(hydrated.dailyPayroll).toBe(STARTER_PAYROLL);
+      expect(hydrated.dailyCapacity).toBe(STARTER_CAPACITY);
       expect(hydrated.maxActiveContracts).toBe(MAX_ACTIVE_CONTRACTS);
-      expect(hydrated.totalPayrollPaid).toBe(0);
-      expect(hydrated.yieldProgress).toBe(0);
     });
   });
 });
