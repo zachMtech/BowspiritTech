@@ -1,0 +1,28 @@
+{
+  "name": "@bowspirit/gaming-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./blackjack": "./src/games/blackjack/BlackjackTable.tsx",
+    "./factory": "./src/games/factory/CabinetFactoryGame.tsx"
+  },
+  "scripts": {
+    "lint": "tsc --noEmit",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@bowspirit/shared": "*",
+    "lucide-react": "^0.469.0"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.7.2"
+  }
+}

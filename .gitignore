@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+cdk.out/
+cdk.out.*/
+.cdk.staging/
+
+# Environment & secrets (never commit AWS keys, local secrets, or private server-gated content)
+.env
+.env.*
+!.env.example
+private/
+
+# Logs & caches
+*.log
+*.tsbuildinfo
+.vite/
+.turbo/
+.eslintcache
+coverage/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
