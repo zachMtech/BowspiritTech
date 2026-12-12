@@ -1,11 +1,15 @@
 import { randomInt } from 'node:crypto';
 import type {
   CustomerContract,
+  EmployeeRoleId,
+  EmployeeRoleSpec,
   FactoryEvent,
   FactoryState,
   MaterialId,
   MaterialSpec,
   QualityTier,
+  ShopUpgradeSpec,
+  UpgradeId,
 } from '@bowspirit/shared/gaming';
 
 export const MATERIALS: Record<MaterialId, MaterialSpec> = {
@@ -47,9 +51,121 @@ export const MATERIAL_LIST: MaterialSpec[] = [
   MATERIALS.american_plywood,
 ];
 
+export const EMPLOYEE_ROLES: Record<EmployeeRoleId, EmployeeRoleSpec> = {
+  apprentice: {
+    id: 'apprentice',
+    title: 'Shop Apprentice',
+    hireCost: 120,
+    dailySalary: 35,
+    capacityBonus: 4,
+    contractSlotBonus: 0,
+    chargebackReductionPct: 0,
+    qualityRevenueBonusPct: 0,
+    maxCount: 4,
+    description: 'Handles edge-banding & box assembly. +4 cabinets/day shop capacity.',
+  },
+  cnc_operator: {
+    id: 'cnc_operator',
+    title: 'CNC & Panel Saw Operator',
+    hireCost: 260,
+    dailySalary: 75,
+    capacityBonus: 8,
+    contractSlotBonus: 0,
+    chargebackReductionPct: 0,
+    qualityRevenueBonusPct: 0,
+    maxCount: 3,
+    description: 'Runs high-throughput sheet cutting cells. +8 cabinets/day shop capacity.',
+  },
+  edi_coordinator: {
+    id: 'edi_coordinator',
+    title: 'EDI & Logistics Coordinator',
+    hireCost: 320,
+    dailySalary: 85,
+    capacityBonus: 0,
+    contractSlotBonus: 1,
+    chargebackReductionPct: 25,
+    qualityRevenueBonusPct: 0,
+    maxCount: 2,
+    description: 'Manages retail routing & ASNs. +1 active contract slot & -25% SLA chargebacks.',
+  },
+  master_craftsman: {
+    id: 'master_craftsman',
+    title: 'Master Cabinetmaker',
+    hireCost: 420,
+    dailySalary: 110,
+    capacityBonus: 6,
+    contractSlotBonus: 0,
+    chargebackReductionPct: 0,
+    qualityRevenueBonusPct: 10,
+    maxCount: 2,
+    description: '+6 cabinets/day capacity and +10% payout bonus on Tier 2 & Tier 3 shipments.',
+  },
+};
+
+export const EMPLOYEE_ROLE_LIST: EmployeeRoleSpec[] = [
+  EMPLOYEE_ROLES.apprentice,
+  EMPLOYEE_ROLES.cnc_operator,
+  EMPLOYEE_ROLES.edi_coordinator,
+  EMPLOYEE_ROLES.master_craftsman,
+];
+
+export const SHOP_UPGRADES: Record<UpgradeId, ShopUpgradeSpec> = {
+  cut_optimizer: {
+    id: 'cut_optimizer',
+    name: 'In-House 2D Cut Optimizer',
+    cost: 450,
+    capacityBonus: 0,
+    contractSlotBonus: 0,
+    revenueBonusPct: 0,
+    description:
+      'Replaces paid nesting software. Every 4th cabinet built recovers 1 full raw sheet back into inventory.',
+  },
+  wms_scanners: {
+    id: 'wms_scanners',
+    name: 'Barcode WMS Scanner Station',
+    cost: 600,
+    capacityBonus: 5,
+    contractSlotBonus: 0,
+    revenueBonusPct: 0,
+    description: 'Eliminates floor & dock bottlenecks: +5 permanent daily capacity with 0 extra payroll.',
+  },
+  edi_automation: {
+    id: 'edi_automation',
+    name: 'Automated EDI 856 / 810 Pipeline',
+    cost: 800,
+    capacityBonus: 0,
+    contractSlotBonus: 1,
+    revenueBonusPct: 15,
+    description:
+      'Auto-transmits retail ASNs & invoices on shipment: +15% payout on Big-Box & Luxury orders and +1 contract slot.',
+  },
+};
+
+export const SHOP_UPGRADE_LIST: ShopUpgradeSpec[] = [
+  SHOP_UPGRADES.cut_optimizer,
+  SHOP_UPGRADES.wms_scanners,
+  SHOP_UPGRADES.edi_automation,
+];
+
 export const BASE_DAILY_CAPACITY = 6;
 export const BASE_DAILY_OVERHEAD = 25;
 export const MAX_ACTIVE_CONTRACTS = 3;
+export const CUT_OPTIMIZER_CYCLE = 4;
+
+const CREW_NAMES = [
+  'Marcus R.',
+  'Elena V.',
+  'Devon K.',
+  'Sonia M.',
+  'Caleb T.',
+  'Priya N.',
+  'Trevor H.',
+  'Nadia B.',
+  'Owen D.',
+  'Rosa G.',
+  'Grant P.',
+  'Lin C.',
+];
 
 export interface FactoryActionInput {
   action?: string;
@@ -57,6 +173,9 @@ export interface FactoryActionInput {
   quantity?: number;
   contractId?: string;
   shipTier?: QualityTier;
+  roleId?: EmployeeRoleId;
+  employeeId?: string;
+  upgradeId?: UpgradeId;
 }
 
 export type FactoryActionResult =
@@ -82,17 +201,93 @@ function makeId(prefix: string): string {
   return `${prefix}-${randomInt(10000, 99999)}`;
 }
 
-export function generateContractBoard(day: number): CustomerContract[] {
-  const discountQty = randomInt(3, 7);
+export function recalculateFactoryStats(factory: FactoryState): void {
+  let capacity = BASE_DAILY_CAPACITY;
+  let payroll = 0;
+  let maxContracts = MAX_ACTIVE_CONTRACTS;
+
+  for (const emp of factory.employees) {
+    const spec = EMPLOYEE_ROLES[emp.roleId];
+    if (!spec) continue;
+    capacity += spec.capacityBonus;
+    payroll += spec.dailySalary;
+    maxContracts += spec.contractSlotBonus;
+  }
+
+  for (const upgradeId of factory.upgrades) {
+    const spec = SHOP_UPGRADES[upgradeId];
+    if (!spec) continue;
+    capacity += spec.capacityBonus;
+    maxContracts += spec.contractSlotBonus;
+  }
+
+  factory.dailyCapacity = capacity;
+  factory.dailyPayroll = payroll;
+  factory.maxActiveContracts = maxContracts;
+}
+
+/**
+ * Hydrates older Part 1 DynamoDB FactoryState records safely with Part 2 fields.
+ */
+export function normalizeFactoryState(raw: Partial<FactoryState>): FactoryState {
+  const base = createInitialFactoryState();
+  const merged: FactoryState = {
+    ...base,
+    ...raw,
+    employees: Array.isArray(raw.employees) ? raw.employees : [],
+    upgrades: Array.isArray(raw.upgrades) ? raw.upgrades : [],
+    yieldProgress: typeof raw.yieldProgress === 'number' ? raw.yieldProgress : 0,
+    totalPayrollPaid: typeof raw.totalPayrollPaid === 'number' ? raw.totalPayrollPaid : 0,
+    dailyOverhead: typeof raw.dailyOverhead === 'number' ? raw.dailyOverhead : BASE_DAILY_OVERHEAD,
+  };
+  recalculateFactoryStats(merged);
+  return merged;
+}
+
+export function computeShipmentPayout(
+  factory: FactoryState,
+  contract: CustomerContract,
+  shipTier: QualityTier,
+): { finalPayout: number; bonusPct: number } {
+  let bonusPct = 0;
+
+  if (shipTier >= 2) {
+    const craftsmen = factory.employees.filter((e) => e.roleId === 'master_craftsman').length;
+    bonusPct += craftsmen * EMPLOYEE_ROLES.master_craftsman.qualityRevenueBonusPct;
+  }
+
+  if (
+    factory.upgrades.includes('edi_automation') &&
+    (contract.channelType === 'bigbox' || contract.channelType === 'luxury')
+  ) {
+    bonusPct += SHOP_UPGRADES.edi_automation.revenueBonusPct;
+  }
+
+  const finalPayout = Math.round(contract.totalPayout * (1 + bonusPct / 100));
+  return { finalPayout, bonusPct };
+}
+
+export function computeChargebackAmount(factory: FactoryState, basePenalty: number): number {
+  const coordinators = factory.employees.filter((e) => e.roleId === 'edi_coordinator').length;
+  const reductionPct = Math.min(50, coordinators * EMPLOYEE_ROLES.edi_coordinator.chargebackReductionPct);
+  return Math.round(basePenalty * (1 - reductionPct / 100));
+}
+
+export function generateContractBoard(day: number, shopCapacity = BASE_DAILY_CAPACITY): CustomerContract[] {
+  // Larger plants attract higher-volume orders so growing your crew pays off
+  const volumeScale = shopCapacity >= 20 ? 2 : shopCapacity >= 12 ? 1.5 : 1;
+  const scaleQty = (min: number, max: number) => Math.max(min, Math.round(randomInt(min, max) * volumeScale));
+
+  const discountQty = scaleQty(3, 7);
   const discountUnit = randomInt(85, 102);
 
-  const bigboxQty = randomInt(4, 9);
+  const bigboxQty = scaleQty(4, 9);
   const bigboxUnit = randomInt(142, 168);
 
-  const luxuryQty = randomInt(2, 6);
+  const luxuryQty = scaleQty(2, 6);
   const luxuryUnit = randomInt(215, 255);
 
-  const rushQty = randomInt(2, 5);
+  const rushQty = scaleQty(2, 5);
   const rushUnit = randomInt(165, 190);
 
   return [
@@ -150,6 +345,8 @@ export function createInitialFactoryState(): FactoryState {
     dailyCapacity: BASE_DAILY_CAPACITY,
     builtToday: 0,
     dailyOverhead: BASE_DAILY_OVERHEAD,
+    dailyPayroll: 0,
+    maxActiveContracts: MAX_ACTIVE_CONTRACTS,
     rawInventory: {
       american_particle_board: 2,
       vietnamese_plywood: 0,
@@ -161,12 +358,16 @@ export function createInitialFactoryState(): FactoryState {
       tier3: 0,
     },
     openPOs: [],
-    availableContracts: generateContractBoard(1),
+    availableContracts: generateContractBoard(1, BASE_DAILY_CAPACITY),
     activeContracts: [],
+    employees: [],
+    upgrades: [],
+    yieldProgress: 0,
     contractsCompleted: 0,
     chargebacksCount: 0,
     totalRevenue: 0,
     totalExpenses: 0,
+    totalPayrollPaid: 0,
     events: [
       {
         id: makeId('EVT'),
@@ -191,20 +392,20 @@ export function pushFactoryEvent(
       timestamp: new Date().toISOString(),
     },
     ...state.events,
-  ].slice(0, 14);
+  ].slice(0, 16);
 }
 
 /**
  * Pure turn-based Cabinet Factory domain reducer.
- * Zero AWS dependencies so every procurement, manufacturing, fulfillment, and shift-close rule
- * can be unit-tested directly without DynamoDB mocks.
+ * Zero AWS dependencies so every procurement, production, crew, payroll, upgrade,
+ * fulfillment, and shift-close rule can be unit-tested directly without DynamoDB mocks.
  */
 export function applyFactoryAction(
   currentState: FactoryState,
   currentBalance: number,
   input: FactoryActionInput,
 ): FactoryActionResult {
-  const factory: FactoryState = structuredClone(currentState);
+  const factory: FactoryState = normalizeFactoryState(structuredClone(currentState));
   const { action } = input;
 
   if (action === 'order_material') {
@@ -214,8 +415,8 @@ export function applyFactoryAction(
     if (!spec) {
       return { ok: false, statusCode: 400, error: 'Unknown material selected.' };
     }
-    if (!Number.isFinite(qty) || qty < 1 || qty > 25) {
-      return { ok: false, statusCode: 400, error: 'Order quantity must be between 1 and 25 sheets.' };
+    if (!Number.isFinite(qty) || qty < 1 || qty > 50) {
+      return { ok: false, statusCode: 400, error: 'Order quantity must be between 1 and 50 sheets.' };
     }
 
     const totalCost = spec.unitCost * qty;
@@ -271,7 +472,7 @@ export function applyFactoryAction(
         statusCode: 400,
         error:
           remainingCapacity <= 0
-            ? 'Shop capacity reached for today. Click End Day / Next Shift to reset capacity.'
+            ? 'Shop capacity reached for today. Hire crew, upgrade WMS, or click End Day to reset capacity.'
             : `Only ${remainingCapacity} unit(s) of shop capacity left today.`,
       };
     }
@@ -285,30 +486,152 @@ export function applyFactoryAction(
       };
     }
 
-    factory.rawInventory[spec.id] = onHand - qty;
+    let sheetsSaved = 0;
+    if (factory.upgrades.includes('cut_optimizer')) {
+      const totalTicks = factory.yieldProgress + qty;
+      sheetsSaved = Math.floor(totalTicks / CUT_OPTIMIZER_CYCLE);
+      factory.yieldProgress = totalTicks % CUT_OPTIMIZER_CYCLE;
+    }
+
+    factory.rawInventory[spec.id] = onHand - qty + sheetsSaved;
     const tKey = tierToKey(spec.tier);
     factory.finishedInventory[tKey] = (factory.finishedInventory[tKey] ?? 0) + qty;
     factory.builtToday += qty;
 
+    const yieldSuffix =
+      sheetsSaved > 0
+        ? ` (2D Cut Optimizer recovered ${sheetsSaved} offcut sheet${sheetsSaved > 1 ? 's' : ''}!)`
+        : '';
+
     pushFactoryEvent(factory, {
       type: 'PRODUCTION_COMPLETED',
-      summary: `Built ${qty}× Tier ${spec.tier} cabinet(s) from ${spec.name}.`,
+      summary: `Built ${qty}× Tier ${spec.tier} cabinet(s) from ${spec.name}.${yieldSuffix}`,
     });
 
     return {
       ok: true,
       factory,
       newBalance: currentBalance,
-      notice: `Built ${qty}× Tier ${spec.tier} cabinet(s) on the floor.`,
+      notice: `Built ${qty}× Tier ${spec.tier} cabinet(s) on the floor.${yieldSuffix}`,
+    };
+  }
+
+  if (action === 'hire_employee') {
+    const spec = input.roleId ? EMPLOYEE_ROLES[input.roleId] : undefined;
+    if (!spec) {
+      return { ok: false, statusCode: 400, error: 'Unknown employee role selected.' };
+    }
+
+    const currentRoleCount = factory.employees.filter((e) => e.roleId === spec.id).length;
+    if (currentRoleCount >= spec.maxCount) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: `Maximum of ${spec.maxCount} ${spec.title}(s) already on staff.`,
+      };
+    }
+
+    if (currentBalance < spec.hireCost) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: `Need ${spec.hireCost.toLocaleString()} credits to onboard a ${spec.title}.`,
+      };
+    }
+
+    const usedNames = new Set(factory.employees.map((e) => e.name));
+    const pickedName =
+      CREW_NAMES.find((n) => !usedNames.has(n)) ?? `Crew #${factory.employees.length + 1}`;
+    const employeeId = makeId('EMP');
+
+    factory.employees.push({
+      employeeId,
+      roleId: spec.id,
+      name: pickedName,
+      hiredOnDay: factory.day,
+    });
+    factory.totalExpenses += spec.hireCost;
+    recalculateFactoryStats(factory);
+
+    pushFactoryEvent(factory, {
+      type: 'EMPLOYEE_HIRED',
+      summary: `Hired ${pickedName} (${spec.title}) — +${spec.dailySalary} cr/day payroll.`,
+      deltaCredits: -spec.hireCost,
+    });
+
+    return {
+      ok: true,
+      factory,
+      newBalance: currentBalance - spec.hireCost,
+      notice: `Hired ${pickedName} as ${spec.title}! Daily payroll is now ${factory.dailyPayroll} cr/day.`,
+    };
+  }
+
+  if (action === 'fire_employee') {
+    const idx = factory.employees.findIndex((e) => e.employeeId === input.employeeId);
+    if (idx === -1) {
+      return { ok: false, statusCode: 404, error: 'Employee not found on active roster.' };
+    }
+
+    const [removed] = factory.employees.splice(idx, 1);
+    const spec = EMPLOYEE_ROLES[removed.roleId];
+    recalculateFactoryStats(factory);
+
+    pushFactoryEvent(factory, {
+      type: 'EMPLOYEE_RELEASED',
+      summary: `Released ${removed.name} (${spec.title}) — saved ${spec.dailySalary} cr/day in payroll.`,
+    });
+
+    return {
+      ok: true,
+      factory,
+      newBalance: currentBalance,
+      notice: `Released ${removed.name} (${spec.title}). Daily payroll reduced to ${factory.dailyPayroll} cr/day.`,
+    };
+  }
+
+  if (action === 'buy_upgrade') {
+    const spec = input.upgradeId ? SHOP_UPGRADES[input.upgradeId] : undefined;
+    if (!spec) {
+      return { ok: false, statusCode: 400, error: 'Unknown shop upgrade selected.' };
+    }
+
+    if (factory.upgrades.includes(spec.id)) {
+      return { ok: false, statusCode: 400, error: `${spec.name} is already installed.` };
+    }
+
+    if (currentBalance < spec.cost) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: `Need ${spec.cost.toLocaleString()} credits to install ${spec.name}.`,
+      };
+    }
+
+    factory.upgrades.push(spec.id);
+    factory.totalExpenses += spec.cost;
+    recalculateFactoryStats(factory);
+
+    pushFactoryEvent(factory, {
+      type: 'UPGRADE_INSTALLED',
+      summary: `Installed ${spec.name} across the plant!`,
+      deltaCredits: -spec.cost,
+    });
+
+    return {
+      ok: true,
+      factory,
+      newBalance: currentBalance - spec.cost,
+      notice: `Installed ${spec.name}! Your shop upgrades are active immediately.`,
     };
   }
 
   if (action === 'accept_contract') {
-    if (factory.activeContracts.length >= MAX_ACTIVE_CONTRACTS) {
+    if (factory.activeContracts.length >= factory.maxActiveContracts) {
       return {
         ok: false,
         statusCode: 400,
-        error: `You can only hold ${MAX_ACTIVE_CONTRACTS} active customer contracts at once.`,
+        error: `You can hold up to ${factory.maxActiveContracts} active contracts (hire an EDI Coordinator or install EDI Automation for more slots).`,
       };
     }
 
@@ -365,22 +688,26 @@ export function applyFactoryAction(
       };
     }
 
+    const { finalPayout, bonusPct } = computeShipmentPayout(factory, contract, chosenTier);
+
     factory.finishedInventory[tKey] = availableFinished - contract.quantity;
     factory.activeContracts.splice(idx, 1);
     factory.contractsCompleted += 1;
-    factory.totalRevenue += contract.totalPayout;
+    factory.totalRevenue += finalPayout;
+
+    const bonusLabel = bonusPct > 0 ? ` (+${bonusPct}% crew/EDI bonus!)` : '';
 
     pushFactoryEvent(factory, {
       type: 'ORDER_SHIPPED',
-      summary: `Shipped ${contract.contractId} (${contract.quantity}× Tier ${chosenTier}) to ${contract.customerName} — ASN & 810 invoiced!`,
-      deltaCredits: contract.totalPayout,
+      summary: `Shipped ${contract.contractId} (${contract.quantity}× Tier ${chosenTier}) to ${contract.customerName} — ASN & 810 invoiced!${bonusLabel}`,
+      deltaCredits: finalPayout,
     });
 
     return {
       ok: true,
       factory,
-      newBalance: currentBalance + contract.totalPayout,
-      notice: `Shipped ${contract.contractId}! Earned +${contract.totalPayout.toLocaleString()} credits.`,
+      newBalance: currentBalance + finalPayout,
+      notice: `Shipped ${contract.contractId}! Earned +${finalPayout.toLocaleString()} credits${bonusLabel}.`,
     };
   }
 
@@ -408,14 +735,29 @@ export function applyFactoryAction(
     }
     factory.openPOs = stillInTransit;
 
-    const overheadPaid = Math.min(newBalance, factory.dailyOverhead);
-    newBalance -= overheadPaid;
-    factory.totalExpenses += overheadPaid;
+    const totalDailyCost = factory.dailyOverhead + factory.dailyPayroll;
+    const paidOperating = Math.min(newBalance, totalDailyCost);
+    const overheadPaid = Math.min(paidOperating, factory.dailyOverhead);
+    const payrollPaid = Math.max(0, paidOperating - overheadPaid);
+    const shortfall = totalDailyCost - paidOperating;
+
+    newBalance -= paidOperating;
+    factory.totalExpenses += paidOperating;
+    factory.totalPayrollPaid += payrollPaid;
+
+    if (shortfall > 0 && factory.dailyPayroll > 0) {
+      pushFactoryEvent(factory, {
+        type: 'PAYROLL_SHORTFALL',
+        summary: `Cash shortfall of ${shortfall} cr on Day ${factory.day} payroll! Ship orders, hit Blackjack, or wait for the 10-min refill.`,
+      });
+      notes.push(`Payroll shortfall (${shortfall} cr)`);
+    }
 
     const remainingContracts = [];
     for (const c of factory.activeContracts) {
       if (c.dueOnDay && factory.day > c.dueOnDay) {
-        const penalty = Math.min(newBalance, c.chargebackPenalty);
+        const adjustedPenalty = computeChargebackAmount(factory, c.chargebackPenalty);
+        const penalty = Math.min(newBalance, adjustedPenalty);
         newBalance -= penalty;
         factory.totalExpenses += penalty;
         factory.chargebacksCount += 1;
@@ -430,18 +772,24 @@ export function applyFactoryAction(
       }
     }
     factory.activeContracts = remainingContracts;
-    factory.availableContracts = generateContractBoard(factory.day);
+    factory.availableContracts = generateContractBoard(factory.day, factory.dailyCapacity);
 
+    const payrollPart = factory.dailyPayroll > 0 ? ` + payroll -${payrollPaid} cr` : '';
     pushFactoryEvent(factory, {
       type: 'SHIFT_CLOSED',
-      summary: `Day ${factory.day} shift started. Shop overhead -${overheadPaid} credits; capacity reset to ${factory.dailyCapacity}.`,
-      deltaCredits: overheadPaid > 0 ? -overheadPaid : undefined,
+      summary: `Day ${factory.day} shift started. Overhead -${overheadPaid} cr${payrollPart}; capacity reset to ${factory.dailyCapacity}.`,
+      deltaCredits: paidOperating > 0 ? -paidOperating : undefined,
     });
+
+    const burnLabel =
+      factory.dailyPayroll > 0
+        ? `burn -${paidOperating} cr (${overheadPaid} overhead + ${payrollPaid} payroll)`
+        : `overhead -${overheadPaid} cr`;
 
     const notice =
       notes.length > 0
-        ? `Day ${factory.day}: ${notes.join(' · ')} (overhead -${overheadPaid} cr).`
-        : `Day ${factory.day} started — shop overhead -${overheadPaid} cr, fresh contracts posted.`;
+        ? `Day ${factory.day}: ${notes.join(' · ')} (${burnLabel}).`
+        : `Day ${factory.day} started — ${burnLabel}, fresh contracts posted.`;
 
     return {
       ok: true,

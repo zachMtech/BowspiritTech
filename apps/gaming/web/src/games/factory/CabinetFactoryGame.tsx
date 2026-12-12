@@ -4,8 +4,10 @@ import {
   ArrowRight,
   Building2,
   Calendar,
+  CheckCircle2,
   Clock,
   Coins,
+  Cpu,
   Factory,
   Hammer,
   Lock,
@@ -13,8 +15,12 @@ import {
   RefreshCw,
   ShoppingCart,
   Truck,
+  UserMinus,
+  UserPlus,
+  Users,
 } from 'lucide-react';
 import type {
+  EmployeeRoleSpec,
   FactoryApiResponse,
   MaterialId,
   MaterialSpec,
@@ -23,7 +29,7 @@ import type {
 import type { GameModuleProps } from '../../types.js';
 import '../../styles/gaming.css';
 
-const ORDER_QTYS = [1, 3, 5, 10];
+const ORDER_QTYS = [1, 3, 5, 10, 20];
 
 function tierKey(tier: QualityTier): 'tier1' | 'tier2' | 'tier3' {
   return tier === 1 ? 'tier1' : tier === 2 ? 'tier2' : 'tier3';
@@ -31,6 +37,14 @@ function tierKey(tier: QualityTier): 'tier1' | 'tier2' | 'tier3' {
 
 function materialName(materials: MaterialSpec[], id: MaterialId): string {
   return materials.find((m) => m.id === id)?.name ?? id;
+}
+
+function roleTitle(roles: EmployeeRoleSpec[], roleId: string): string {
+  return roles.find((r) => r.id === roleId)?.title ?? roleId;
+}
+
+function roleSalary(roles: EmployeeRoleSpec[], roleId: string): number {
+  return roles.find((r) => r.id === roleId)?.dailySalary ?? 0;
 }
 
 export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
@@ -126,9 +140,9 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
           <p className="card-summary" style={{ maxWidth: 740 }}>
             Run a turn-based cabinet plant using your shared Bowspirit Credits bankroll. Procure{' '}
             <strong>American Particle Board</strong>, <strong>Vietnamese Plywood</strong>, and{' '}
-            <strong>American Plywood</strong> from competing vendors with real price/quality/lead-time tradeoffs,
-            manage on-hand inventory, fulfill retail contracts before SLA chargebacks hit, and take your profits right
-            back to the Blackjack table anytime.
+            <strong>American Plywood</strong> from competing vendors, hire shop crew on daily payroll, install
+            in-house 2D cut optimization &amp; EDI automation upgrades, fulfill retail contracts before SLA
+            chargebacks hit, and take your profits right back to the Blackjack table anytime.
           </p>
         </div>
 
@@ -187,8 +201,18 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
   }
 
   const { factory, materials, balance } = data;
+  const employeeRoles = data.employeeRoles ?? [];
+  const shopUpgrades = data.shopUpgrades ?? [];
+  const employees = factory.employees ?? [];
+  const upgrades = factory.upgrades ?? [];
+  const dailyPayroll = factory.dailyPayroll ?? 0;
+  const totalDailyBurn = factory.dailyOverhead + dailyPayroll;
+  const maxActiveContracts = factory.maxActiveContracts ?? 3;
   const remainingCapacity = Math.max(0, factory.dailyCapacity - factory.builtToday);
   const netProfit = factory.totalRevenue - factory.totalExpenses;
+  const hasCutOptimizer = upgrades.includes('cut_optimizer');
+  const craftsmenCount = employees.filter((e) => e.roleId === 'master_craftsman').length;
+  const hasEdiAutomation = upgrades.includes('edi_automation');
 
   const findEligibleShipTier = (minTier: QualityTier, qty: number): QualityTier | null => {
     for (const t of [1, 2, 3] as QualityTier[]) {
@@ -197,6 +221,16 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
       }
     }
     return null;
+  };
+
+  const previewPayout = (basePayout: number, channelType: string, tier: QualityTier) => {
+    let bonusPct = 0;
+    if (tier >= 2) bonusPct += craftsmenCount * 10;
+    if (hasEdiAutomation && (channelType === 'bigbox' || channelType === 'luxury')) bonusPct += 15;
+    return {
+      amount: Math.round(basePayout * (1 + bonusPct / 100)),
+      bonusPct,
+    };
   };
 
   return (
@@ -229,12 +263,15 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
             </strong>
           </div>
           <div className="factory-kpi">
-            <span className="factory-kpi-label">SHIPPED · CHARGEBACKS</span>
+            <span className="factory-kpi-label">DAILY BURN</span>
+            <strong style={{ color: dailyPayroll > 0 ? 'var(--amber)' : 'var(--text)' }}>
+              -{totalDailyBurn} cr/d
+            </strong>
+          </div>
+          <div className="factory-kpi">
+            <span className="factory-kpi-label">CREW · UPGRADES</span>
             <strong>
-              {factory.contractsCompleted} ·{' '}
-              <span style={{ color: factory.chargebacksCount > 0 ? '#fb7185' : 'var(--green)' }}>
-                {factory.chargebacksCount}
-              </span>
+              {employees.length} · {upgrades.length}/{shopUpgrades.length}
             </strong>
           </div>
           <div className="factory-kpi">
@@ -266,7 +303,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
             onClick={() => void sendAction({ action: 'next_day' })}
           >
             <Calendar size={15} />
-            {busy ? 'Advancing…' : `End Day ${factory.day} (-${factory.dailyOverhead} cr)`}
+            {busy ? 'Advancing…' : `End Day ${factory.day} (-${totalDailyBurn} cr)`}
           </button>
         </div>
       </div>
@@ -293,7 +330,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
             </span>
             <p className="card-summary" style={{ margin: 0 }}>
               Out of working capital! Wait for the 10-minute AWS EventBridge cron to refill you to{' '}
-              <strong>1,000 credits</strong>, or ship any finished cabinets already in your warehouse.
+              <strong>1,000 credits</strong>, ship finished cabinets, or release crew to cut daily payroll.
             </p>
           </div>
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void loadState()}>
@@ -455,6 +492,13 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
             </div>
           </div>
 
+          {hasCutOptimizer && (
+            <div className="factory-row mono" style={{ borderColor: 'rgba(52, 211, 153, 0.4)' }}>
+              <span style={{ color: 'var(--green)' }}>2D Cut Optimizer Yield</span>
+              <strong>{factory.yieldProgress ?? 0} / 4 toward +1 free sheet</strong>
+            </div>
+          )}
+
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
             <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-subtle)', marginBottom: 8 }}>
               <Package size={12} style={{ verticalAlign: '-2px', marginRight: 5 }} />
@@ -494,7 +538,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
               3. Customer Orders &amp; SLAs
             </span>
             <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
-              Active: {factory.activeContracts.length}/3
+              Active: {factory.activeContracts.length}/{maxActiveContracts}
             </span>
           </div>
 
@@ -511,6 +555,8 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
                 {factory.activeContracts.map((c) => {
                   const daysLeft = (c.dueOnDay ?? factory.day) - factory.day;
                   const shipTier = findEligibleShipTier(c.minTier, c.quantity);
+                  const payoutInfo = previewPayout(c.totalPayout, c.channelType, shipTier ?? c.minTier);
+
                   return (
                     <div
                       key={c.contractId}
@@ -519,7 +565,9 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
                     >
                       <div className="card-top">
                         <strong style={{ fontSize: '0.9rem' }}>{c.customerName}</strong>
-                        <span className="badge badge-green mono">+{c.totalPayout} cr</span>
+                        <span className="badge badge-green mono">
+                          +{payoutInfo.amount} cr{payoutInfo.bonusPct > 0 ? ` (+${payoutInfo.bonusPct}%)` : ''}
+                        </span>
                       </div>
                       <div className="mono" style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
                         {c.contractId} · {c.quantity}× Tier {c.minTier}+ ·{' '}
@@ -550,7 +598,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
                         }
                       >
                         {shipTier
-                          ? `Ship ${c.quantity}× Tier ${shipTier} (+${c.totalPayout} cr)`
+                          ? `Ship ${c.quantity}× Tier ${shipTier} (+${payoutInfo.amount} cr)`
                           : `Need ${c.quantity}× Tier ${c.minTier}+ Finished`}
                       </button>
                     </div>
@@ -582,11 +630,11 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
                     <button
                       type="button"
                       className="btn btn-secondary"
-                      disabled={busy || factory.activeContracts.length >= 3}
+                      disabled={busy || factory.activeContracts.length >= maxActiveContracts}
                       style={{
                         padding: '5px 10px',
                         fontSize: '0.76rem',
-                        opacity: factory.activeContracts.length >= 3 ? 0.45 : 1,
+                        opacity: factory.activeContracts.length >= maxActiveContracts ? 0.45 : 1,
                       }}
                       onClick={() => void sendAction({ action: 'accept_contract', contractId: c.contractId })}
                     >
@@ -595,6 +643,165 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Part 2: Crew & Daily Payroll + Plant CapEx Upgrades */}
+      <div className="factory-ops-grid">
+        <div className="card" style={{ gap: 14 }}>
+          <div className="card-top">
+            <span className="badge badge-cyan mono">
+              <Users size={12} />
+              4. Shop Crew &amp; Daily Payroll
+            </span>
+            <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--amber)' }}>
+              Payroll: -{dailyPayroll} cr/day (+{factory.dailyOverhead} base)
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {employeeRoles.map((role) => {
+              const hiredCount = employees.filter((e) => e.roleId === role.id).length;
+              const atMax = hiredCount >= role.maxCount;
+              const canAfford = balance >= role.hireCost;
+
+              return (
+                <div key={role.id} className="factory-subcard">
+                  <div className="card-top">
+                    <strong style={{ fontSize: '0.92rem' }}>{role.title}</strong>
+                    <span className="badge badge-cyan mono">
+                      {hiredCount}/{role.maxCount} on staff
+                    </span>
+                  </div>
+                  <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
+                    Salary: <strong style={{ color: 'var(--amber)' }}>-{role.dailySalary} cr/day</strong>
+                    {role.capacityBonus > 0 && ` · +${role.capacityBonus} cap/day`}
+                    {role.contractSlotBonus > 0 && ` · +${role.contractSlotBonus} contract slot`}
+                    {role.chargebackReductionPct > 0 && ` · -${role.chargebackReductionPct}% chargebacks`}
+                    {role.qualityRevenueBonusPct > 0 && ` · +${role.qualityRevenueBonusPct}% T2/T3 payout`}
+                  </div>
+                  <p className="card-summary" style={{ fontSize: '0.78rem', margin: '2px 0 6px' }}>
+                    {role.description}
+                  </p>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={busy || atMax || !canAfford}
+                      style={{
+                        padding: '5px 11px',
+                        fontSize: '0.76rem',
+                        opacity: atMax || !canAfford ? 0.45 : 1,
+                      }}
+                      onClick={() => void sendAction({ action: 'hire_employee', roleId: role.id })}
+                    >
+                      <UserPlus size={13} />
+                      {atMax ? 'Role Full' : `Hire (${role.hireCost} cr)`}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+            <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-subtle)', marginBottom: 8 }}>
+              ACTIVE ROSTER ({employees.length}) · LIFETIME PAYROLL PAID:{' '}
+              {(factory.totalPayrollPaid ?? 0).toLocaleString()} CR
+            </div>
+            {employees.length === 0 ? (
+              <p className="card-summary" style={{ fontSize: '0.8rem' }}>
+                Solo owner-operator shop. Hire crew above to expand capacity, contract slots, and margins!
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {employees.map((emp) => (
+                  <div key={emp.employeeId} className="factory-row mono">
+                    <span>
+                      <strong>{emp.name}</strong> · {roleTitle(employeeRoles, emp.roleId)} (
+                      <span style={{ color: 'var(--amber)' }}>-{roleSalary(employeeRoles, emp.roleId)} cr/d</span>)
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={busy}
+                      style={{ padding: '4px 8px', fontSize: '0.72rem' }}
+                      onClick={() => void sendAction({ action: 'fire_employee', employeeId: emp.employeeId })}
+                    >
+                      <UserMinus size={12} />
+                      Release
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="card" style={{ gap: 14 }}>
+          <div className="card-top">
+            <span className="badge badge-green mono">
+              <Cpu size={12} />
+              5. Plant Systems &amp; CapEx Upgrades
+            </span>
+            <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
+              One-time · $0 payroll
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {shopUpgrades.map((upg) => {
+              const owned = upgrades.includes(upg.id);
+              const canAfford = balance >= upg.cost;
+
+              return (
+                <div
+                  key={upg.id}
+                  className="factory-subcard"
+                  style={{ borderColor: owned ? 'rgba(52, 211, 153, 0.5)' : undefined }}
+                >
+                  <div className="card-top">
+                    <strong style={{ fontSize: '0.94rem' }}>{upg.name}</strong>
+                    {owned ? (
+                      <span className="badge badge-green mono">
+                        <CheckCircle2 size={12} />
+                        Installed
+                      </span>
+                    ) : (
+                      <span className="badge badge-amber mono">{upg.cost} cr</span>
+                    )}
+                  </div>
+                  <p className="card-summary" style={{ fontSize: '0.8rem', margin: '4px 0 8px' }}>
+                    {upg.description}
+                  </p>
+                  {!owned && (
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={busy || !canAfford}
+                        style={{
+                          padding: '6px 12px',
+                          fontSize: '0.78rem',
+                          opacity: canAfford ? 1 : 0.45,
+                        }}
+                        onClick={() => void sendAction({ action: 'buy_upgrade', upgradeId: upg.id })}
+                      >
+                        Install ({upg.cost} cr)
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+            <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
+              <strong>Scaling Tip:</strong> Once your daily shop capacity reaches 12+ and 20+ units, the daily
+              Customer Order Board automatically scales up order volumes so your crew stays busy!
             </div>
           </div>
         </div>

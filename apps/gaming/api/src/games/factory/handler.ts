@@ -12,7 +12,10 @@ import {
 import {
   applyFactoryAction,
   createInitialFactoryState,
+  EMPLOYEE_ROLE_LIST,
   MATERIAL_LIST,
+  normalizeFactoryState,
+  SHOP_UPGRADE_LIST,
   type FactoryActionInput,
 } from './engine.js';
 
@@ -27,6 +30,8 @@ function formatResponse(
     outOfCredits: record.balance <= 0,
     lastRefillAt: record.lastRefillAt ?? null,
     materials: MATERIAL_LIST,
+    employeeRoles: EMPLOYEE_ROLE_LIST,
+    shopUpgrades: SHOP_UPGRADE_LIST,
     factory,
     notice: notice ?? null,
   };
@@ -49,7 +54,7 @@ export const handler = async (
 
   try {
     const wallet = await getOrCreateWallet(identity);
-    let factory = wallet.factory;
+    let factory = wallet.factory ? normalizeFactoryState(wallet.factory) : undefined;
 
     if (!factory) {
       factory = createInitialFactoryState();

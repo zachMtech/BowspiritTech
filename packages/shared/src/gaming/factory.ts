@@ -1,6 +1,14 @@
 export type MaterialId = 'american_particle_board' | 'vietnamese_plywood' | 'american_plywood';
 export type QualityTier = 1 | 2 | 3;
 
+export type EmployeeRoleId =
+  | 'apprentice'
+  | 'cnc_operator'
+  | 'edi_coordinator'
+  | 'master_craftsman';
+
+export type UpgradeId = 'cut_optimizer' | 'wms_scanners' | 'edi_automation';
+
 export interface MaterialSpec {
   id: MaterialId;
   name: string;
@@ -9,6 +17,36 @@ export interface MaterialSpec {
   tierLabel: string;
   unitCost: number;
   leadTimeDays: number;
+  description: string;
+}
+
+export interface EmployeeRoleSpec {
+  id: EmployeeRoleId;
+  title: string;
+  hireCost: number;
+  dailySalary: number;
+  capacityBonus: number;
+  contractSlotBonus: number;
+  chargebackReductionPct: number;
+  qualityRevenueBonusPct: number;
+  maxCount: number;
+  description: string;
+}
+
+export interface HiredEmployee {
+  employeeId: string;
+  roleId: EmployeeRoleId;
+  name: string;
+  hiredOnDay: number;
+}
+
+export interface ShopUpgradeSpec {
+  id: UpgradeId;
+  name: string;
+  cost: number;
+  capacityBonus: number;
+  contractSlotBonus: number;
+  revenueBonusPct: number;
   description: string;
 }
 
@@ -45,6 +83,10 @@ export interface FactoryEvent {
     | 'CONTRACT_ACCEPTED'
     | 'ORDER_SHIPPED'
     | 'SLA_CHARGEBACK'
+    | 'EMPLOYEE_HIRED'
+    | 'EMPLOYEE_RELEASED'
+    | 'UPGRADE_INSTALLED'
+    | 'PAYROLL_SHORTFALL'
     | 'SHIFT_CLOSED';
   summary: string;
   deltaCredits?: number;
@@ -56,15 +98,21 @@ export interface FactoryState {
   dailyCapacity: number;
   builtToday: number;
   dailyOverhead: number;
+  dailyPayroll: number;
+  maxActiveContracts: number;
   rawInventory: Record<MaterialId, number>;
   finishedInventory: Record<'tier1' | 'tier2' | 'tier3', number>;
   openPOs: PurchaseOrder[];
   availableContracts: CustomerContract[];
   activeContracts: CustomerContract[];
+  employees: HiredEmployee[];
+  upgrades: UpgradeId[];
+  yieldProgress: number;
   contractsCompleted: number;
   chargebacksCount: number;
   totalRevenue: number;
   totalExpenses: number;
+  totalPayrollPaid: number;
   events: FactoryEvent[];
 }
 
@@ -74,6 +122,8 @@ export interface FactoryApiResponse {
   outOfCredits: boolean;
   lastRefillAt: string | null;
   materials: MaterialSpec[];
+  employeeRoles: EmployeeRoleSpec[];
+  shopUpgrades: ShopUpgradeSpec[];
   factory: FactoryState;
   notice: string | null;
   error?: string;
