@@ -9,6 +9,7 @@ import {
   Coins,
   Cpu,
   Factory,
+  FlaskConical,
   Hammer,
   Lock,
   Package,
@@ -45,6 +46,23 @@ function roleTitle(roles: EmployeeRoleSpec[], roleId: string): string {
 
 function roleSalary(roles: EmployeeRoleSpec[], roleId: string): number {
   return roles.find((r) => r.id === roleId)?.dailySalary ?? 0;
+}
+
+function FactoryTestingBanner() {
+  return (
+    <div className="factory-beta-banner" role="note">
+      <FlaskConical size={18} style={{ flexShrink: 0, marginTop: 1 }} />
+      <div>
+        <strong className="mono" style={{ fontSize: '0.8rem', letterSpacing: '0.04em' }}>
+          IN TESTING · WORK IN PROGRESS
+        </strong>
+        <p style={{ margin: '2px 0 0', fontSize: '0.84rem', lineHeight: 1.45 }}>
+          Cabinet Factory is an active build currently in testing — not a finished product. Game balance, mechanics,
+          UI, and AWS backend features are actively evolving as I continue building it out.
+        </p>
+      </div>
+    </div>
+  );
 }
 
 export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
@@ -126,7 +144,9 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
 
   if (!user) {
     return (
-      <div className="card" style={{ gap: 18, padding: 28 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <FactoryTestingBanner />
+        <div className="card" style={{ gap: 18, padding: 28 }}>
         <div className="card-top">
           <span className="badge badge-amber mono">
             <Factory size={12} />
@@ -188,6 +208,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
             </button>
           )}
         </div>
+        </div>
       </div>
     );
   }
@@ -235,6 +256,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <FactoryTestingBanner />
       <div className="factory-topbar">
         <div className="factory-kpis mono">
           <div className="factory-kpi">

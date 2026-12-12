@@ -19,7 +19,7 @@ export const GAME_REGISTRY: GameRegistryEntry[] = [
   {
     id: 'factory',
     name: 'Cabinet Factory',
-    shortName: 'Cabinet Factory (ERP / Supply Chain)',
+    shortName: 'Cabinet Factory (In Testing)',
     category: 'Strategy / ERP',
     tagline: 'Turn-based purchasing, inventory, production & retail SLA fulfillment.',
     component: lazy(() =>
