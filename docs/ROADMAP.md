@@ -39,7 +39,7 @@ A phased plan designed to **ship live early** while progressively building real-
 - [x] **Bowspirit Blackjack** with server-side deck shuffle, guest trial balance carryover, and live Chip Leaders
 - [x] **Cabinet Factory (Part 1)** — Purchasing (American Particle Board, Vietnamese Plywood, American Plywood), lead times, shop floor builds, customer SLAs & chargebacks
 - [x] **Cabinet Factory (Part 2)** — Crew hiring & daily payroll, fixed 25 cr/day Building Lease, CapEx shop upgrades (2D Cut Optimizer yield recovery, Barcode WMS Scanners, Automated EDI 856/810), Reset Plant modal
-- [x] **Cabinet Factory (Part 3)** — Daily supply-chain market events (Port Congestion, Domestic Mill Surplus, Big-Box Peak Season, Custom Showroom Surge), ISA-101 semantic color hierarchy, and Top Cabinet Plants (Net P&L) leaderboard
+- [x] **Cabinet Factory (Part 3)** — Daily supply-chain market events (Port Congestion, Domestic Mill Surplus, Big-Box Peak Season, Custom Showroom Surge), ISA-101 semantic color hierarchy, and a **Unified Bowspirit Leaderboard** with click-to-inspect earnings breakdowns across every game
 - [ ] Dedicated `gaming.bowspirittech.com` subdomain (ACM SAN + CloudFront alias + Cloudflare CNAME)
 - [ ] Additional casino / arcade games on the shared ledger (e.g., Roulette / Baccarat)
 

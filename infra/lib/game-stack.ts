@@ -180,6 +180,12 @@ export class BowspiritGameStack extends Stack {
       integration: apiIntegration,
     });
 
+    httpApi.addRoutes({
+      path: '/gaming/leaderboard',
+      methods: [apigwv2.HttpMethod.GET],
+      integration: apiIntegration,
+    });
+
     // Turn-based Cabinet Factory API sharing the exact same DynamoDB player balance ledger
     const factoryLogGroup = new logs.LogGroup(this, 'FactoryApiLogGroup', {
       retention: logs.RetentionDays.ONE_MONTH,
@@ -223,12 +229,6 @@ export class BowspiritGameStack extends Stack {
       methods: [apigwv2.HttpMethod.POST],
       integration: factoryIntegration,
       authorizer: jwtAuthorizer,
-    });
-
-    httpApi.addRoutes({
-      path: '/factory/leaderboard',
-      methods: [apigwv2.HttpMethod.GET],
-      integration: factoryIntegration,
     });
 
     // Truly private S3 bucket for server-gated About Me bio & Insider ADRs (never in GitHub or frontend bundle)

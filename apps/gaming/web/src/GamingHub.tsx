@@ -1,5 +1,6 @@
-import { Suspense, useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
 import { Factory, Gamepad2, Sparkles } from 'lucide-react';
+import { UnifiedLeaderboard } from './components/UnifiedLeaderboard.js';
 import { GAME_REGISTRY } from './registry.js';
 import type { GamingSession } from './types.js';
 import './styles/gaming.css';
@@ -11,8 +12,13 @@ interface GamingHubProps {
 
 export function GamingHub({ session, defaultGameId = 'factory' }: GamingHubProps) {
   const [activeId, setActiveId] = useState<string>(defaultGameId);
+  const [leaderboardKey, setLeaderboardKey] = useState(0);
   const activeEntry = GAME_REGISTRY.find((g) => g.id === activeId) ?? GAME_REGISTRY[0];
   const ActiveComponent = activeEntry.component;
+
+  const handleWalletChanged = useCallback(() => {
+    setLeaderboardKey((k) => k + 1);
+  }, []);
 
   return (
     <section className="section" style={{ paddingTop: 42 }}>
@@ -60,8 +66,17 @@ export function GamingHub({ session, defaultGameId = 'factory' }: GamingHubProps
             </div>
           }
         >
-          <ActiveComponent session={session} onSelectGame={setActiveId} />
+          <ActiveComponent
+            session={session}
+            onSelectGame={setActiveId}
+            onWalletChanged={handleWalletChanged}
+            hideLeaderboard
+          />
         </Suspense>
+
+        <div style={{ marginTop: 22 }}>
+          <UnifiedLeaderboard apiBaseUrl={session.apiBaseUrl} refreshKey={leaderboardKey} />
+        </div>
       </div>
     </section>
   );

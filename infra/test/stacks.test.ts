@@ -76,8 +76,8 @@ describe('BowspiritTech AWS CDK Security & Architecture Assertions', () => {
       });
     }
 
-    // Public read-only leaderboards (no PII exposed)
-    for (const publicRoute of ['GET /blackjack/leaderboard', 'GET /factory/leaderboard']) {
+    // Public read-only unified leaderboard (no PII exposed)
+    for (const publicRoute of ['GET /gaming/leaderboard', 'GET /blackjack/leaderboard']) {
       template.hasResourceProperties('AWS::ApiGatewayV2::Route', {
         RouteKey: publicRoute,
       });

@@ -18,7 +18,6 @@ import {
   RotateCcw,
   ShoppingCart,
   TrendingUp,
-  Trophy,
   Truck,
   UserMinus,
   UserPlus,
@@ -28,8 +27,6 @@ import {
 import type {
   EmployeeRoleSpec,
   FactoryApiResponse,
-  FactoryLeaderboardEntry,
-  FactoryLeaderboardResponse,
   MarketEvent,
   MaterialId,
   MaterialSpec,
@@ -88,12 +85,11 @@ function FactoryTestingBanner() {
   );
 }
 
-export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
+export function CabinetFactoryGame({ session, onSelectGame, onWalletChanged }: GameModuleProps) {
   const { user, apiBaseUrl, getIdToken, onOpenAuth } = session;
   const apiUrl = apiBaseUrl.replace(/\/+$/, '');
 
   const [data, setData] = useState<FactoryApiResponse | null>(null);
-  const [leaderboard, setLeaderboard] = useState<FactoryLeaderboardEntry[]>([]);
   const [orderQty, setOrderQty] = useState<Record<MaterialId, number>>({
     american_particle_board: 3,
     vietnamese_plywood: 3,
@@ -104,20 +100,6 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetInput, setResetInput] = useState('');
-
-  const loadLeaderboard = useCallback(async () => {
-    if (!apiUrl) return;
-    try {
-      const res = await fetch(`${apiUrl}/factory/leaderboard`);
-      if (!res.ok) return;
-      const payload = (await res.json()) as FactoryLeaderboardResponse;
-      if (Array.isArray(payload.leaderboard)) {
-        setLeaderboard(payload.leaderboard);
-      }
-    } catch {
-      // Non-fatal leaderboard fetch
-    }
-  }, [apiUrl]);
 
   const loadState = useCallback(async () => {
     if (!user || !apiUrl) return;
@@ -143,13 +125,12 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
   }, [user, apiUrl, getIdToken]);
 
   useEffect(() => {
-    void loadLeaderboard();
     if (user) {
       void loadState();
     } else {
       setData(null);
     }
-  }, [user, loadState, loadLeaderboard]);
+  }, [user, loadState]);
 
   const sendAction = async (body: Record<string, unknown>) => {
     if (!user || !apiUrl) return;
@@ -176,9 +157,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
       }
       setData(payload);
       if (payload.notice) setNotice(payload.notice);
-      if (body.action === 'ship_contract' || body.action === 'next_day' || body.action === 'reset_factory') {
-        void loadLeaderboard();
-      }
+      onWalletChanged?.();
     } catch {
       setError('Network error executing factory action.');
     } finally {
@@ -206,7 +185,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
               <strong>American Particle Board</strong>, <strong>Vietnamese Plywood</strong>, and{' '}
               <strong>American Plywood</strong> from competing vendors, manage daily supply-chain market events, hire
               shop crew on daily payroll, install in-house 2D cut optimization &amp; EDI automation upgrades, and
-              climb the Top Cabinet Plants P&amp;L leaderboard.
+              climb the unified Bowspirit leaderboard.
             </p>
           </div>
 
@@ -1052,80 +1031,33 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
         </div>
       </div>
 
-      {/* Bottom Row: Live ERP Ledger + Top Cabinet Plants Leaderboard */}
-      <div className="factory-bottom-grid">
-        <div className="card" style={{ gap: 10 }}>
-          <div className="card-top">
-            <span className="badge badge-cyan mono">Live ERP / WMS Transaction Ledger</span>
-            <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-subtle)' }}>
-              Persisted in AWS DynamoDB
-            </span>
-          </div>
-          <div className="event-log">
-            {factory.events.slice(0, 8).map((evt) => (
-              <div key={evt.id} className="event-row">
-                <div className="event-row-top mono">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span className="tag">Day {evt.day}</span>
-                    <strong style={{ color: 'var(--accent)', fontSize: '0.76rem' }}>{evt.type}</strong>
-                  </div>
-                  {typeof evt.deltaCredits === 'number' && (
-                    <span className={`badge ${evt.deltaCredits >= 0 ? 'badge-green' : 'badge-amber'}`}>
-                      {evt.deltaCredits >= 0 ? '+' : ''}
-                      {evt.deltaCredits.toLocaleString()} cr
-                    </span>
-                  )}
-                </div>
-                <div className="event-row-detail">
-                  <span>{evt.summary}</span>
-                </div>
-              </div>
-            ))}
-          </div>
+      <div className="card" style={{ gap: 10 }}>
+        <div className="card-top">
+          <span className="badge badge-cyan mono">Live ERP / WMS Transaction Ledger</span>
+          <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-subtle)' }}>
+            Persisted in AWS DynamoDB · Shared Wallet
+          </span>
         </div>
-
-        <div className="card" style={{ gap: 12 }}>
-          <div className="card-top">
-            <span className="badge badge-amber mono">
-              <Trophy size={12} />
-              Top Cabinet Plants (Net P&amp;L)
-            </span>
-            <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
-              Live DynamoDB
-            </span>
-          </div>
-
-          {leaderboard.length === 0 ? (
-            <p className="card-summary" style={{ fontSize: '0.84rem' }}>
-              Ship your first customer order to claim #1 on the Bowspirit Cabinet Factory leaderboard!
-            </p>
-          ) : (
-            <div className="bj-leader-list mono">
-              {leaderboard.map((row, idx) => (
-                <div key={`${row.displayName}-${idx}`} className="bj-leader-row">
-                  <div>
-                    <div style={{ fontSize: '0.84rem' }}>
-                      <span style={{ color: 'var(--text-subtle)', marginRight: 6 }}>#{idx + 1}</span>
-                      <strong>{row.displayName}</strong>
-                    </div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-subtle)' }}>
-                      Day {row.day} · {row.crewCount} crew · {row.contractsCompleted} shipped
-                    </div>
-                  </div>
-                  <span
-                    style={{
-                      color: row.netProfit >= 0 ? 'var(--green)' : '#fb7185',
-                      fontWeight: 700,
-                      fontSize: '0.86rem',
-                    }}
-                  >
-                    {row.netProfit >= 0 ? '+' : ''}
-                    {row.netProfit.toLocaleString()} cr
-                  </span>
+        <div className="event-log">
+          {factory.events.slice(0, 8).map((evt) => (
+            <div key={evt.id} className="event-row">
+              <div className="event-row-top mono">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span className="tag">Day {evt.day}</span>
+                  <strong style={{ color: 'var(--accent)', fontSize: '0.76rem' }}>{evt.type}</strong>
                 </div>
-              ))}
+                {typeof evt.deltaCredits === 'number' && (
+                  <span className={`badge ${evt.deltaCredits >= 0 ? 'badge-green' : 'badge-amber'}`}>
+                    {evt.deltaCredits >= 0 ? '+' : ''}
+                    {evt.deltaCredits.toLocaleString()} cr
+                  </span>
+                )}
+              </div>
+              <div className="event-row-detail">
+                <span>{evt.summary}</span>
+              </div>
             </div>
-          )}
+          ))}
         </div>
       </div>
 

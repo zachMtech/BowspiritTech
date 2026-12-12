@@ -4,7 +4,6 @@ import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyResultV2 }
 import { getJwtIdentity, getRouteKey, jsonResponse } from '../../shared/http.js';
 import {
   ddb,
-  fetchFactoryLeaderboard,
   getOrCreateWallet,
   getWalletTableName,
   settleWalletDelta,
@@ -47,16 +46,6 @@ export const handler = async (
   }
 
   const routeKey = getRouteKey(event);
-
-  if (routeKey === 'GET /factory/leaderboard') {
-    try {
-      const leaderboard = await fetchFactoryLeaderboard(5);
-      return jsonResponse(200, { leaderboard });
-    } catch (err) {
-      console.error('Factory leaderboard error:', err);
-      return jsonResponse(500, { error: 'Unable to load factory leaderboard.' });
-    }
-  }
 
   const identity = getJwtIdentity(event);
   if (!identity.userId) {

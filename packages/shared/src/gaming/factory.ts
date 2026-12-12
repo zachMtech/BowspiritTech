@@ -31,14 +31,6 @@ export interface MarketEvent {
   luxuryBonusPct?: number;
 }
 
-export interface FactoryLeaderboardEntry {
-  displayName: string;
-  netProfit: number;
-  contractsCompleted: number;
-  day: number;
-  crewCount: number;
-}
-
 export interface MaterialSpec {
   id: MaterialId;
   name: string;
@@ -159,8 +151,4 @@ export interface FactoryApiResponse {
   factory: FactoryState;
   notice: string | null;
   error?: string;
-}
-
-export interface FactoryLeaderboardResponse {
-  leaderboard: FactoryLeaderboardEntry[];
 }

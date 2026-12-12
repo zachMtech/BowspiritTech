@@ -36,9 +36,11 @@ export const handler = async (): Promise<{ refilledCount: number }> => {
           TableName: tableName,
           Key: { userId },
           ConditionExpression: 'balance <= :zero AND attribute_not_exists(activeHand)',
-          UpdateExpression: 'SET balance = :credits, lastRefillAt = :now REMOVE outOfCredits',
+          UpdateExpression:
+            'SET balance = :credits, lastRefillAt = :now, refillCount = if_not_exists(refillCount, :zero) + :one REMOVE outOfCredits',
           ExpressionAttributeValues: {
             ':zero': 0,
+            ':one': 1,
             ':credits': STARTING_CREDITS,
             ':now': now,
           },

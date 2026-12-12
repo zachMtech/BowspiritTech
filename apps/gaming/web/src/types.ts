@@ -13,4 +13,8 @@ export interface GamingSession {
 export interface GameModuleProps {
   session: GamingSession;
   onSelectGame?: (gameId: string) => void;
+  /** Called by games whenever the player's shared wallet changes so the hub leaderboard refreshes */
+  onWalletChanged?: () => void;
+  /** Hides any embedded leaderboard when rendered inside GamingHub (which renders the single unified one) */
+  hideLeaderboard?: boolean;
 }

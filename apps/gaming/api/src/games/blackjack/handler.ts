@@ -10,7 +10,7 @@ import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyResultV2 }
 import { getJwtIdentity, getRouteKey, jsonResponse } from '../../shared/http.js';
 import {
   ddb,
-  fetchChipLeaderboard,
+  fetchUnifiedLeaderboard,
   getOrCreateWallet,
   getWalletTableName,
   settleWalletDelta,
@@ -62,6 +62,7 @@ async function resolveAndPersist(
     {
       handsPlayed: record.handsPlayed + 1,
       handsWon: record.handsWon + (won ? 1 : 0),
+      blackjackNet: (record.blackjackNet ?? 0) + (resolution.payout - hand.bet),
     },
     ['activeHand'],
   );
@@ -87,8 +88,8 @@ export const handler = async (
 
   const routeKey = getRouteKey(event);
 
-  if (routeKey === 'GET /blackjack/leaderboard') {
-    const leaders = await fetchChipLeaderboard(5);
+  if (routeKey === 'GET /gaming/leaderboard' || routeKey === 'GET /blackjack/leaderboard') {
+    const leaders = await fetchUnifiedLeaderboard(10);
     return jsonResponse(200, { leaders });
   }
 

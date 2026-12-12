@@ -9,8 +9,8 @@ import {
 import {
   STARTING_CREDITS,
   type ActiveHand,
-  type FactoryLeaderboardEntry,
   type FactoryState,
+  type GameEarningsSource,
   type GuestCarryover,
   type LeaderboardEntry,
 } from '@bowspirit/shared/gaming';
@@ -20,6 +20,12 @@ export const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
 export function getWalletTableName(): string {
   return process.env.TABLE_NAME || '';
+}
+
+export interface ExtraGameNetEntry {
+  label: string;
+  netCredits: number;
+  detail?: string;
 }
 
 /**
@@ -34,6 +40,12 @@ export interface SharedWalletRecord {
   handsPlayed: number;
   handsWon: number;
   peakBalance: number;
+  /** Cumulative net credits won/lost at Bowspirit Blackjack */
+  blackjackNet?: number;
+  /** Number of 10-minute EventBridge 0-credit refills received */
+  refillCount?: number;
+  /** Extensible per-game P&L map for future games (Roulette, Baccarat, etc.) */
+  gameNet?: Record<string, ExtraGameNetEntry>;
   activeHand?: ActiveHand | null;
   factory?: FactoryState;
   outOfCredits?: 'YES';
@@ -77,6 +89,7 @@ export async function getOrCreateWallet(
   const peakBalance = hasGuestCarryover
     ? Math.max(initialBalance, Math.min(Math.floor(guestCarryover.peakBalance ?? initialBalance), 2500))
     : initialBalance;
+  const blackjackNet = hasGuestCarryover ? initialBalance - STARTING_CREDITS : 0;
   const now = new Date().toISOString();
 
   const fresh: SharedWalletRecord = {
@@ -87,6 +100,8 @@ export async function getOrCreateWallet(
     handsPlayed,
     handsWon,
     peakBalance,
+    blackjackNet,
+    refillCount: 0,
     ...(initialBalance <= 0 ? { outOfCredits: 'YES' as const } : {}),
     lastPlayedAt: now,
   };
@@ -179,58 +194,100 @@ export async function settleWalletDelta(
   return next;
 }
 
-export async function fetchChipLeaderboard(limit = 5): Promise<LeaderboardEntry[]> {
-  const scan = await ddb.send(
-    new ScanCommand({
-      TableName: getWalletTableName(),
-      ProjectionExpression: '#n, balance, handsWon, handsPlayed, peakBalance',
-      ExpressionAttributeNames: { '#n': 'name' },
-    }),
-  );
+/**
+ * Pure earnings-source aggregator for the unified Bowspirit Leaderboard.
+ * Automatically surfaces Blackjack, Cabinet Factory, EventBridge refills,
+ * and any future game writing into `gameNet[gameId]`.
+ */
+export function buildPlayerEarningsSources(record: Partial<SharedWalletRecord>): GameEarningsSource[] {
+  const sources: GameEarningsSource[] = [];
+  const balance = Number(record.balance ?? 0);
+  const handsPlayed = Number(record.handsPlayed ?? 0);
+  const handsWon = Number(record.handsWon ?? 0);
+  const refillCount = Number(record.refillCount ?? 0);
 
-  return (scan.Items ?? [])
-    .map((item) => {
-      const fullName = String(item.name || 'Player').trim();
-      const parts = fullName.split(/\s+/);
-      const displayName = parts.length > 1 ? `${parts[0]} ${parts[1][0]}.` : parts[0];
-      return {
-        displayName,
-        balance: Number(item.balance ?? 0),
-        handsWon: Number(item.handsWon ?? 0),
-        handsPlayed: Number(item.handsPlayed ?? 0),
-        peakBalance: Number(item.peakBalance ?? 0),
-      };
-    })
-    .sort((a, b) => b.balance - a.balance || b.handsWon - a.handsWon)
-    .slice(0, limit);
+  let factoryNet = 0;
+  if (record.factory && typeof record.factory === 'object') {
+    const f = record.factory;
+    factoryNet = Number(f.totalRevenue ?? 0) - Number(f.totalExpenses ?? 0);
+    const day = Number(f.day ?? 1);
+    const shipped = Number(f.contractsCompleted ?? 0);
+    const crewCount = Array.isArray(f.employees) ? f.employees.length : 1;
+    sources.push({
+      gameId: 'factory',
+      label: 'Cabinet Factory',
+      netCredits: factoryNet,
+      detail: `Day ${day} · ${shipped} shipped · ${crewCount} crew`,
+    });
+  }
+
+  let extraGamesNet = 0;
+  if (record.gameNet && typeof record.gameNet === 'object') {
+    for (const [gameId, entry] of Object.entries(record.gameNet)) {
+      if (!entry || typeof entry !== 'object') continue;
+      const net = Number(entry.netCredits ?? 0);
+      extraGamesNet += net;
+      sources.push({
+        gameId,
+        label: entry.label || gameId,
+        netCredits: net,
+        detail: entry.detail || 'Shared ledger',
+      });
+    }
+  }
+
+  if (handsPlayed > 0 || typeof record.blackjackNet === 'number') {
+    const bjNet =
+      typeof record.blackjackNet === 'number'
+        ? record.blackjackNet
+        : balance - STARTING_CREDITS - factoryNet - extraGamesNet - refillCount * STARTING_CREDITS;
+    sources.push({
+      gameId: 'blackjack',
+      label: 'Bowspirit Blackjack',
+      netCredits: bjNet,
+      detail: `${handsWon}W / ${handsPlayed} hands`,
+    });
+  }
+
+  if (refillCount > 0) {
+    sources.push({
+      gameId: 'refills',
+      label: '10m Cron Refills',
+      netCredits: refillCount * STARTING_CREDITS,
+      detail: `${refillCount}× EventBridge refill`,
+    });
+  }
+
+  // Sort by highest absolute impact so top money-makers appear first
+  sources.sort((a, b) => Math.abs(b.netCredits) - Math.abs(a.netCredits));
+  return sources;
 }
 
-export async function fetchFactoryLeaderboard(limit = 5): Promise<FactoryLeaderboardEntry[]> {
+export async function fetchUnifiedLeaderboard(limit = 10): Promise<LeaderboardEntry[]> {
   const scan = await ddb.send(
     new ScanCommand({
       TableName: getWalletTableName(),
-      ProjectionExpression: '#n, factory',
+      ProjectionExpression:
+        '#n, balance, handsWon, handsPlayed, peakBalance, blackjackNet, refillCount, factory, gameNet',
       ExpressionAttributeNames: { '#n': 'name' },
     }),
   );
 
   return (scan.Items ?? [])
-    .filter((item) => item.factory && typeof item.factory === 'object')
     .map((item) => {
-      const fullName = String(item.name || 'Plant Manager').trim();
+      const rec = item as Partial<SharedWalletRecord>;
+      const fullName = String(rec.name || 'Player').trim();
       const parts = fullName.split(/\s+/);
       const displayName = parts.length > 1 ? `${parts[0]} ${parts[1][0]}.` : parts[0];
-      const f = item.factory as Partial<FactoryState>;
-      const totalRevenue = Number(f.totalRevenue ?? 0);
-      const totalExpenses = Number(f.totalExpenses ?? 0);
       return {
         displayName,
-        netProfit: totalRevenue - totalExpenses,
-        contractsCompleted: Number(f.contractsCompleted ?? 0),
-        day: Number(f.day ?? 1),
-        crewCount: Array.isArray(f.employees) ? f.employees.length : 1,
+        balance: Number(rec.balance ?? 0),
+        handsWon: Number(rec.handsWon ?? 0),
+        handsPlayed: Number(rec.handsPlayed ?? 0),
+        peakBalance: Number(rec.peakBalance ?? 0),
+        sources: buildPlayerEarningsSources(rec),
       };
     })
-    .sort((a, b) => b.netProfit - a.netProfit || b.contractsCompleted - a.contractsCompleted)
+    .sort((a, b) => b.balance - a.balance || b.peakBalance - a.peakBalance)
     .slice(0, limit);
 }

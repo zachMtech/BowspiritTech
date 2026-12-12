@@ -6,10 +6,10 @@ import {
   type Card,
   type HandOutcome,
   type HandView,
-  type LeaderboardEntry,
   type Rank,
   type Suit,
 } from '@bowspirit/shared/gaming';
+import { UnifiedLeaderboard } from '../../components/UnifiedLeaderboard.js';
 import type { GameModuleProps } from '../../types.js';
 import '../../styles/gaming.css';
 
@@ -139,7 +139,12 @@ interface BlackjackTableProps extends GameModuleProps {
   standaloneSection?: boolean;
 }
 
-export function BlackjackTable({ session, standaloneSection = false }: BlackjackTableProps) {
+export function BlackjackTable({
+  session,
+  standaloneSection = false,
+  onWalletChanged,
+  hideLeaderboard = false,
+}: BlackjackTableProps) {
   const { user, apiBaseUrl, getIdToken, onOpenAuth } = session;
   const apiUrl = apiBaseUrl.replace(/\/+$/, '');
 
@@ -159,25 +164,17 @@ export function BlackjackTable({ session, standaloneSection = false }: Blackjack
     initialGuest?.lockedAfterWin ? initialGuest.lastWinProfit : null,
   );
 
-  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [leaderboardKey, setLeaderboardKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isLiveApi = Boolean(user && apiUrl);
   const guestLockedAfterWin = !user && guestWonProfit !== null;
 
-  const fetchLeaderboard = useCallback(async () => {
-    if (!apiUrl) return;
-    try {
-      const res = await fetch(`${apiUrl}/blackjack/leaderboard`);
-      if (res.ok) {
-        const data = (await res.json()) as { leaders?: LeaderboardEntry[] };
-        setLeaderboard(data.leaders ?? []);
-      }
-    } catch {
-      // Non-critical
-    }
-  }, [apiUrl]);
+  const notifyLeaderboard = useCallback(() => {
+    setLeaderboardKey((k) => k + 1);
+    onWalletChanged?.();
+  }, [onWalletChanged]);
 
   const syncServerProfile = useCallback(
     async (carryover?: GuestSavedState | null) => {
@@ -212,7 +209,7 @@ export function BlackjackTable({ session, standaloneSection = false }: Blackjack
         if (carryover) {
           clearGuestState();
           setGuestWonProfit(null);
-          void fetchLeaderboard();
+          notifyLeaderboard();
         }
       } catch {
         setError('Could not reach the Blackjack AWS API.');
@@ -220,12 +217,8 @@ export function BlackjackTable({ session, standaloneSection = false }: Blackjack
         setBusy(false);
       }
     },
-    [user, apiUrl, getIdToken, fetchLeaderboard],
+    [user, apiUrl, getIdToken, notifyLeaderboard],
   );
-
-  useEffect(() => {
-    void fetchLeaderboard();
-  }, [fetchLeaderboard]);
 
   useEffect(() => {
     if (user && apiUrl) {
@@ -382,7 +375,7 @@ export function BlackjackTable({ session, standaloneSection = false }: Blackjack
         setHandsWon(data.handsWon);
         setPeakBalance(data.peakBalance);
         setHand(data.hand);
-        if (data.hand && data.hand.status !== 'playing') void fetchLeaderboard();
+        if (data.hand && data.hand.status !== 'playing') notifyLeaderboard();
       } catch {
         setError('Network error dealing hand.');
       } finally {
@@ -450,7 +443,7 @@ export function BlackjackTable({ session, standaloneSection = false }: Blackjack
         setHandsWon(data.handsWon);
         setPeakBalance(data.peakBalance);
         setHand(data.hand);
-        if (data.hand && data.hand.status !== 'playing') void fetchLeaderboard();
+        if (data.hand && data.hand.status !== 'playing') notifyLeaderboard();
       } catch {
         setError('Network error performing action.');
       } finally {
@@ -683,35 +676,9 @@ export function BlackjackTable({ session, standaloneSection = false }: Blackjack
       </div>
 
       <aside className="bj-sidebar">
-        <div className="card" style={{ gap: 12 }}>
-          <div className="card-top">
-            <span className="badge badge-amber mono">
-              <Trophy size={12} />
-              Top Chip Leaders
-            </span>
-            <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
-              DynamoDB
-            </span>
-          </div>
-
-          {leaderboard.length === 0 ? (
-            <p className="card-summary" style={{ fontSize: '0.84rem' }}>
-              No saved bankrolls yet — win a hand and sign in to claim #1 on the leaderboard!
-            </p>
-          ) : (
-            <div className="bj-leader-list mono">
-              {leaderboard.map((entry, idx) => (
-                <div key={`${entry.displayName}-${idx}`} className="bj-leader-row">
-                  <span>
-                    <strong style={{ color: idx === 0 ? 'var(--amber)' : 'var(--text-subtle)' }}>#{idx + 1}</strong>{' '}
-                    {entry.displayName}
-                  </span>
-                  <strong style={{ color: 'var(--green)' }}>{entry.balance.toLocaleString()}</strong>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        {!hideLeaderboard && (
+          <UnifiedLeaderboard apiBaseUrl={apiBaseUrl} refreshKey={leaderboardKey} compact />
+        )}
 
         <div className="card" style={{ gap: 10 }}>
           <span className="badge badge-cyan mono" style={{ alignSelf: 'flex-start' }}>

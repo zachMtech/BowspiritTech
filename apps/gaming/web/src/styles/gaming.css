@@ -457,11 +457,140 @@
   color: var(--text-subtle);
 }
 
+/* Unified Expandable Bowspirit Leaderboard */
+.lb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lb-item {
+  border-radius: 11px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  transition: border-color 0.16s ease;
+}
+
+.lb-item.is-open {
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.lb-row-btn {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.lb-row-btn:hover {
+  background: rgba(148, 163, 184, 0.06);
+}
+
+.lb-player-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lb-rank {
+  font-size: 0.85rem;
+  font-weight: 700;
+  min-width: 24px;
+  text-align: left;
+}
+
+.lb-source-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.lb-mini-pill {
+  font-size: 0.65rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--text-subtle);
+}
+
+.lb-balance {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--green);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.lb-drawer {
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--border);
+  background: rgba(2, 6, 23, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+[data-theme='light'] .lb-drawer {
+  background: rgba(15, 23, 42, 0.03);
+}
+
+.lb-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  color: var(--text-subtle);
+}
+
+.lb-sources-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lb-source-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lb-source-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.74rem;
+}
+
+.lb-source-bar-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  overflow: hidden;
+}
+
+.lb-source-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
 @media (max-width: 980px) {
   .bj-layout,
   .factory-grid,
-  .factory-ops-grid,
-  .factory-bottom-grid {
+  .factory-ops-grid {
     grid-template-columns: 1fr;
   }
 }
