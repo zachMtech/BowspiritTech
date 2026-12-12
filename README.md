@@ -9,7 +9,8 @@ A publicly hosted personal engineering portfolio and live AWS systems platform a
    - Deployed to a private S3 bucket behind **CloudFront OAC**, free **ACM TLS**, and **CloudFront Security Headers** (HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy`).
 2. **Email-Verified Insider Engineering Lab & True Server-Gated Content (`apps/api`, `BowspiritAuthStack`, `BowspiritGameStack`)**
    - Email-first sign-in/sign-up flow backed by **Amazon Cognito** (6-digit email verification) with Post-Confirmation Lambda → **Amazon SNS** visitor alerts.
-   - Personal About Me bio and Architecture Decision Records (ADRs) are stored in an encrypted, private **S3 bucket** (never in GitHub or the frontend JS bundle) and served strictly via `GET /insider/content` after Cognito JWT validation.
+   - Direct contact email, personal About Me bio, and Architecture Decision Records (ADRs) are stored in an encrypted, private **S3 bucket** (never in GitHub or the frontend JS bundle) and served strictly via `GET /insider/content` after Cognito JWT validation.
+   - Authenticated **Bug Report & Feedback** modal (`POST /feedback` behind Cognito JWT) persists reports to DynamoDB and triggers instant **Amazon SNS** email alerts.
    - Interactive **2D Sheet Cut Optimizer** (4×8 ft multi-sheet kerf-aware nesting demo) and **ERP Event / DLQ Replay Sandbox**.
 3. **Isolated Serverless Gaming Platform (`apps/gaming/*`)**
    - **Bowspirit Blackjack** — Server-shuffled 3:2 Blackjack (guest trial hand carries exact net balance into Cognito signup).

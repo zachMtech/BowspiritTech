@@ -8,6 +8,7 @@ export interface GamingSession {
   apiBaseUrl: string;
   getIdToken: () => Promise<string | null>;
   onOpenAuth: (step: 'email' | 'signup' | 'signin') => void;
+  onOpenFeedback?: (category?: string) => void;
 }
 
 export interface GameModuleProps {

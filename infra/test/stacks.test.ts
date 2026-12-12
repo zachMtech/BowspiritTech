@@ -65,6 +65,7 @@ describe('BowspiritTech AWS CDK Security & Architecture Assertions', () => {
 
     for (const protectedRoute of [
       'GET /insider/content',
+      'POST /feedback',
       'GET /blackjack/profile',
       'POST /blackjack/deal',
       'POST /blackjack/action',
@@ -76,6 +77,11 @@ describe('BowspiritTech AWS CDK Security & Architecture Assertions', () => {
         AuthorizationType: 'JWT',
       });
     }
+
+    template.hasResourceProperties('AWS::DynamoDB::Table', {
+      TableName: 'bowspirit-feedback-reports',
+      BillingMode: 'PAY_PER_REQUEST',
+    });
 
     // Public read-only unified leaderboard (no PII exposed)
     for (const publicRoute of ['GET /gaming/leaderboard', 'GET /blackjack/leaderboard']) {

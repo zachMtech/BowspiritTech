@@ -32,7 +32,7 @@ const ARCH_LAYERS = [
     icon: Lock,
     title: 'Cognito JWT + Private S3 + SNS Alerts',
     description:
-      'Private personal bio & ADRs never exist in GitHub or the React bundle—they live in a versioned, AES-256 Private S3 bucket served only after API Gateway validates a Cognito JWT, with Post-Confirmation Lambda → SNS signup alerts.',
+      'Direct contact email, personal bio & ADRs never exist in GitHub or the React bundle—they live in a versioned, AES-256 Private S3 bucket served only after API Gateway validates a Cognito JWT, alongside Cognito-gated Bug Reports (POST /feedback → DynamoDB + SNS).',
   },
   {
     step: '04 · SHARED GAMING LEDGER',

@@ -53,7 +53,6 @@ export const PROFILE = {
   heroSubtitle: 'I build manufacturing, warehouse, and SQL-heavy systems—and this is my live AWS portfolio.',
   tagline: 'SQL & Database Specialist · ERP / MES / WMS Architecture · Full-Stack TypeScript & .NET',
   location: 'Apollo Beach / Tampa Bay Area, FL',
-  email: 'zachary.miller18@gmail.com',
   githubUrl: 'https://github.com/zachMtech',
   repoUrl: 'https://github.com/zachMtech/BowspiritTech',
   linkedinUrl: 'https://www.linkedin.com/in/zachmtech/',

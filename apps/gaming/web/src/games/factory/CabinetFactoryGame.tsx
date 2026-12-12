@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   ArrowRight,
+  Bug,
   Building2,
   Calendar,
   CheckCircle2,
@@ -68,25 +69,42 @@ function roleSalary(roles: EmployeeRoleSpec[], roleId: string): number {
   return roles.find((r) => r.id === roleId)?.dailySalary ?? 0;
 }
 
-function FactoryTestingBanner() {
+function FactoryTestingBanner({ onReportBug }: { onReportBug?: () => void }) {
   return (
-    <div className="factory-beta-banner" role="note">
-      <FlaskConical size={18} style={{ flexShrink: 0, marginTop: 1 }} />
-      <div>
-        <strong className="mono" style={{ fontSize: '0.8rem', letterSpacing: '0.04em' }}>
-          IN TESTING · WORK IN PROGRESS
-        </strong>
-        <p style={{ margin: '2px 0 0', fontSize: '0.84rem', lineHeight: 1.45 }}>
-          Cabinet Factory is an active build currently in testing — not a finished product. Game balance, mechanics,
-          UI, and AWS backend features are actively evolving as I continue building it out.
-        </p>
+    <div
+      className="factory-beta-banner"
+      role="note"
+      style={{ justifyContent: 'space-between', flexWrap: 'wrap', alignItems: 'center' }}
+    >
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flex: '1 1 320px' }}>
+        <FlaskConical size={18} style={{ flexShrink: 0, marginTop: 1 }} />
+        <div>
+          <strong className="mono" style={{ fontSize: '0.8rem', letterSpacing: '0.04em' }}>
+            IN TESTING · WORK IN PROGRESS
+          </strong>
+          <p style={{ margin: '2px 0 0', fontSize: '0.84rem', lineHeight: 1.45 }}>
+            Cabinet Factory is an active build currently in testing — not a finished product. Game balance, mechanics,
+            UI, and AWS backend features are actively evolving as I continue building it out.
+          </p>
+        </div>
       </div>
+      {onReportBug && (
+        <button
+          type="button"
+          className="btn btn-secondary"
+          style={{ padding: '6px 12px', fontSize: '0.78rem', flexShrink: 0 }}
+          onClick={onReportBug}
+        >
+          <Bug size={14} />
+          Report a Bug
+        </button>
+      )}
     </div>
   );
 }
 
 export function CabinetFactoryGame({ session, onSelectGame, onWalletChanged }: GameModuleProps) {
-  const { user, apiBaseUrl, getIdToken, onOpenAuth } = session;
+  const { user, apiBaseUrl, getIdToken, onOpenAuth, onOpenFeedback } = session;
   const apiUrl = apiBaseUrl.replace(/\/+$/, '');
 
   const [data, setData] = useState<FactoryApiResponse | null>(null);
@@ -168,7 +186,9 @@ export function CabinetFactoryGame({ session, onSelectGame, onWalletChanged }: G
   if (!user) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <FactoryTestingBanner />
+        <FactoryTestingBanner
+          onReportBug={onOpenFeedback ? () => onOpenFeedback('cabinet_factory') : undefined}
+        />
         <div className="card" style={{ gap: 18, padding: 28 }}>
           <div className="card-top">
             <span className="badge badge-amber mono">
@@ -311,7 +331,9 @@ export function CabinetFactoryGame({ session, onSelectGame, onWalletChanged }: G
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <FactoryTestingBanner />
+      <FactoryTestingBanner
+        onReportBug={onOpenFeedback ? () => onOpenFeedback('cabinet_factory') : undefined}
+      />
 
       <div className="factory-topbar">
         <div className="factory-kpis mono">

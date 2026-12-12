@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthContext';
 import { AuthModal } from './components/AuthModal';
+import { FeedbackModal, type FeedbackCategory } from './components/FeedbackModal';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { ArchitecturePage } from './pages/ArchitecturePage';
@@ -45,6 +46,8 @@ function AppShell() {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalStep, setAuthModalStep] = useState<'email' | 'signup' | 'signin'>('email');
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackCategory, setFeedbackCategory] = useState<FeedbackCategory>('bug');
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -53,6 +56,11 @@ function AppShell() {
   const openAuthModal = (step: 'email' | 'signup' | 'signin' = 'email') => {
     setAuthModalStep(step);
     setAuthModalOpen(true);
+  };
+
+  const openFeedbackModal = (category: FeedbackCategory = 'bug') => {
+    setFeedbackCategory(category);
+    setFeedbackOpen(true);
   };
 
   const handleAuthenticated = () => {
@@ -73,13 +81,16 @@ function AppShell() {
             path="/"
             element={
               isGamingSubdomain ? (
-                <GamingPage onOpenAuth={openAuthModal} />
+                <GamingPage onOpenAuth={openAuthModal} onOpenFeedback={openFeedbackModal} />
               ) : (
-                <HomePage onOpenAuth={openAuthModal} />
+                <HomePage onOpenAuth={openAuthModal} onOpenFeedback={openFeedbackModal} />
               )
             }
           />
-          <Route path="/gaming" element={<GamingPage onOpenAuth={openAuthModal} />} />
+          <Route
+            path="/gaming"
+            element={<GamingPage onOpenAuth={openAuthModal} onOpenFeedback={openFeedbackModal} />}
+          />
           <Route path="/systems" element={<SystemsPage />} />
           <Route path="/skills" element={<SkillsPage />} />
           <Route path="/experience" element={<ExperiencePage />} />
@@ -88,12 +99,18 @@ function AppShell() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      <Footer />
+      <Footer onOpenAuth={openAuthModal} onOpenFeedback={() => openFeedbackModal('bug')} />
       <AuthModal
         open={authModalOpen}
         initialStep={authModalStep}
         onClose={() => setAuthModalOpen(false)}
         onAuthenticated={handleAuthenticated}
+      />
+      <FeedbackModal
+        open={feedbackOpen}
+        defaultCategory={feedbackCategory}
+        onClose={() => setFeedbackOpen(false)}
+        onOpenAuth={openAuthModal}
       />
     </div>
   );

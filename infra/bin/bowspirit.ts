@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as cdk from 'aws-cdk-lib';
 import { BowspiritAuthStack } from '../lib/auth-stack.js';
 import { BowspiritCertStack } from '../lib/cert-stack.js';
@@ -6,6 +9,32 @@ import { BowspiritCicdStack } from '../lib/cicd-stack.js';
 import { BowspiritGameStack } from '../lib/game-stack.js';
 import { BowspiritObservabilityStack } from '../lib/observability-stack.js';
 import { BowspiritWebStack } from '../lib/web-stack.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+/**
+ * Reads the owner alert email from CDK context, environment variable, or gitignored
+ * private/insider-content.json so personal email addresses never live in public Git history.
+ */
+function resolveAlertEmail(app: cdk.App): string | undefined {
+  const fromContext = app.node.tryGetContext('alertEmail') as string | undefined;
+  if (fromContext) return fromContext;
+  if (process.env.BOWSPIRIT_ALERT_EMAIL) return process.env.BOWSPIRIT_ALERT_EMAIL;
+
+  try {
+    const privatePath = path.resolve(__dirname, '../../private/insider-content.json');
+    if (fs.existsSync(privatePath)) {
+      const parsed = JSON.parse(fs.readFileSync(privatePath, 'utf8')) as {
+        contact?: { email?: string };
+      };
+      if (parsed.contact?.email) return parsed.contact.email;
+    }
+  } catch {
+    // CI environments do not have gitignored private/insider-content.json
+  }
+  return undefined;
+}
 
 const app = new cdk.App();
 
@@ -26,8 +55,10 @@ const cloudFrontDistributionId =
   (app.node.tryGetContext('cloudFrontDistributionId') as string | undefined) ||
   'E3TEUZW74CYV2V';
 
-const alertEmail =
-  (app.node.tryGetContext('alertEmail') as string | undefined) || 'zachary.miller18@gmail.com';
+const alertEmail = resolveAlertEmail(app);
+const visitorAlertTopicArn =
+  (app.node.tryGetContext('visitorAlertTopicArn') as string | undefined) ||
+  'arn:aws:sns:us-east-1:547038401411:bowspirit-visitor-signup-alerts';
 
 new BowspiritAuthStack(app, 'BowspiritAuthStack', {
   env,
@@ -67,7 +98,9 @@ new BowspiritGameStack(app, 'BowspiritGameStack', {
     (app.node.tryGetContext('cognitoUserPoolId') as string | undefined) || 'us-east-1_Q3W3PxdFH',
   cognitoClientId:
     (app.node.tryGetContext('cognitoClientId') as string | undefined) || '4gdqh1p6dhg2b2hc0j8a78u1u',
-  description: 'BowspiritTech — Serverless Gaming & Private Content API (DynamoDB, Cognito JWT HTTP API, 10m EventBridge refill cron)',
+  feedbackAlertTopicArn: visitorAlertTopicArn,
+  description:
+    'BowspiritTech — Serverless Gaming, Feedback & Private Content API (DynamoDB, Cognito JWT HTTP API, 10m EventBridge refill cron)',
 });
 
 new BowspiritObservabilityStack(app, 'BowspiritObservabilityStack', {
@@ -80,11 +113,13 @@ new BowspiritObservabilityStack(app, 'BowspiritObservabilityStack', {
     'bowspirit-factory-api',
     'bowspirit-insider-content',
     'bowspirit-blackjack-refill-cron',
+    'bowspirit-feedback-submit',
   ],
   interactiveLambdaNames: [
     'bowspirit-blackjack-api',
     'bowspirit-factory-api',
     'bowspirit-insider-content',
+    'bowspirit-feedback-submit',
   ],
   authLambdaNames: ['bowspirit-auth-check-email', 'bowspirit-cognito-post-confirmation'],
   logGroupNames: [

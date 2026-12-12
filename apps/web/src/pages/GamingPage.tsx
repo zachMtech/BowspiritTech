@@ -6,13 +6,16 @@ const LazyGamingHub = lazy(() =>
   import('@bowspirit/gaming-web').then((m) => ({ default: m.GamingHub })),
 );
 
+import type { FeedbackCategory } from '../components/FeedbackModal';
+
 interface GamingPageProps {
   onOpenAuth: (step: 'email' | 'signup' | 'signin') => void;
+  onOpenFeedback: (category?: FeedbackCategory) => void;
 }
 
 const GAME_API_URL = (import.meta.env.VITE_GAME_API_URL || '').replace(/\/+$/, '');
 
-export function GamingPage({ onOpenAuth }: GamingPageProps) {
+export function GamingPage({ onOpenAuth, onOpenFeedback }: GamingPageProps) {
   const { user, getIdToken } = useAuth();
 
   const session: GamingSession = useMemo(
@@ -21,8 +24,9 @@ export function GamingPage({ onOpenAuth }: GamingPageProps) {
       apiBaseUrl: GAME_API_URL,
       getIdToken,
       onOpenAuth,
+      onOpenFeedback: (cat) => onOpenFeedback((cat as FeedbackCategory) || 'cabinet_factory'),
     }),
-    [user, getIdToken, onOpenAuth],
+    [user, getIdToken, onOpenAuth, onOpenFeedback],
   );
 
   return (

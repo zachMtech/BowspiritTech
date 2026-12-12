@@ -29,6 +29,9 @@ export interface RoleFitTrack {
 }
 
 export interface PrivateInsiderContent {
+  contact?: {
+    email: string;
+  };
   aboutMe: AboutMeData;
   adrs: ArchitectureDeepDive[];
   roleFitTracks: RoleFitTrack[];

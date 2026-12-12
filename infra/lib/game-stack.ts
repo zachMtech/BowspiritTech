@@ -11,6 +11,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as lambdaNodejs from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as sns from 'aws-cdk-lib/aws-sns';
 import type { Construct } from 'constructs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -19,6 +20,8 @@ const __dirname = path.dirname(__filename);
 export interface BowspiritGameStackProps extends StackProps {
   cognitoUserPoolId: string;
   cognitoClientId: string;
+  /** Existing SNS topic ARN receiving bug report / feedback email alerts */
+  feedbackAlertTopicArn?: string;
 }
 
 /**
@@ -278,6 +281,63 @@ export class BowspiritGameStack extends Stack {
       path: '/insider/content',
       methods: [apigwv2.HttpMethod.GET],
       integration: privateContentIntegration,
+      authorizer: jwtAuthorizer,
+    });
+
+    // Authenticated Bug Report & Feedback submission (DynamoDB + instant SNS alert)
+    const feedbackTable = new dynamodb.Table(this, 'FeedbackReportsTable', {
+      tableName: 'bowspirit-feedback-reports',
+      partitionKey: { name: 'reportId', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: RemovalPolicy.RETAIN,
+    });
+
+    const feedbackLogGroup = new logs.LogGroup(this, 'FeedbackSubmitLogGroup', {
+      retention: logs.RetentionDays.ONE_MONTH,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+
+    const feedbackFn = new lambdaNodejs.NodejsFunction(this, 'FeedbackSubmitFn', {
+      functionName: 'bowspirit-feedback-submit',
+      description: 'Stores Cognito-authenticated bug reports & feedback in DynamoDB and notifies owner via SNS',
+      runtime: lambda.Runtime.NODEJS_22_X,
+      architecture: lambda.Architecture.ARM_64,
+      entry: path.resolve(__dirname, '../../apps/api/src/feedback/submit.ts'),
+      handler: 'handler',
+      timeout: Duration.seconds(10),
+      memorySize: 256,
+      logGroup: feedbackLogGroup,
+      environment: {
+        FEEDBACK_TABLE_NAME: feedbackTable.tableName,
+        ...(props.feedbackAlertTopicArn
+          ? { FEEDBACK_ALERT_TOPIC_ARN: props.feedbackAlertTopicArn }
+          : {}),
+      },
+      bundling: {
+        format: lambdaNodejs.OutputFormat.ESM,
+        minify: true,
+        sourceMap: false,
+        externalModules: ['@aws-sdk/*'],
+      },
+    });
+
+    feedbackTable.grantWriteData(feedbackFn);
+
+    if (props.feedbackAlertTopicArn) {
+      const feedbackTopic = sns.Topic.fromTopicArn(
+        this,
+        'ImportedFeedbackAlertTopic',
+        props.feedbackAlertTopicArn,
+      );
+      feedbackTopic.grantPublish(feedbackFn);
+    }
+
+    const feedbackIntegration = new HttpLambdaIntegration('FeedbackSubmitIntegration', feedbackFn);
+
+    httpApi.addRoutes({
+      path: '/feedback',
+      methods: [apigwv2.HttpMethod.POST],
+      integration: feedbackIntegration,
       authorizer: jwtAuthorizer,
     });
 

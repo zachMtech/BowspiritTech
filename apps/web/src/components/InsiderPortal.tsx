@@ -12,7 +12,6 @@ import {
   Workflow,
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
-import { PROFILE } from '../data/profile';
 import { usePrivateContent } from '../hooks/usePrivateContent';
 import { ErpEventSimulator } from './ErpEventSimulator';
 import { NestingSimulator } from './NestingSimulator';
@@ -246,9 +245,15 @@ export function InsiderPortal({ previewBlurred = false }: InsiderPortalProps) {
                     <div className="card">
                       <div className="card-top">
                         <h3>Favorite System-Design Whiteboard Topics</h3>
-                        <a href={`mailto:${PROFILE.email}`} className="btn btn-primary" style={{ padding: '8px 14px' }}>
-                          Email Zach Directly
-                        </a>
+                        {data?.contact?.email && (
+                          <a
+                            href={`mailto:${data.contact.email}`}
+                            className="btn btn-primary"
+                            style={{ padding: '8px 14px' }}
+                          >
+                            Email Zach Directly
+                          </a>
+                        )}
                       </div>
                       <ul className="bullet-list">
                         {whiteboardTopics.map((topic) => (

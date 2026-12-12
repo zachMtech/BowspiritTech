@@ -1,7 +1,18 @@
+import { Bug, Lock } from 'lucide-react';
+import { useAuth } from '../auth/AuthContext';
 import { PROFILE } from '../data/profile';
+import { usePrivateContent } from '../hooks/usePrivateContent';
 
-export function Footer() {
+interface FooterProps {
+  onOpenAuth: (step: 'email' | 'signup' | 'signin') => void;
+  onOpenFeedback: () => void;
+}
+
+export function Footer({ onOpenAuth, onOpenFeedback }: FooterProps) {
   const year = new Date().getFullYear();
+  const { user } = useAuth();
+  const { data: privateContent } = usePrivateContent();
+  const privateEmail = privateContent?.contact?.email;
 
   return (
     <footer className="footer">
@@ -20,7 +31,18 @@ export function Footer() {
           </span>
         </div>
         <div className="footer-links mono">
-          <a href={`mailto:${PROFILE.email}`}>{PROFILE.email}</a>
+          {user && privateEmail ? (
+            <a href={`mailto:${privateEmail}`}>{privateEmail}</a>
+          ) : (
+            <button type="button" className="link-btn mono" onClick={() => onOpenAuth('email')}>
+              <Lock size={12} />
+              Direct Email
+            </button>
+          )}
+          <button type="button" className="link-btn mono" onClick={onOpenFeedback}>
+            <Bug size={12} />
+            Report Bug / Feedback
+          </button>
           <a href={PROFILE.githubUrl} target="_blank" rel="noreferrer">
             GitHub
           </a>

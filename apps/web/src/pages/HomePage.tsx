@@ -12,11 +12,14 @@ const LazyBlackjackTable = lazy(() =>
 
 const GAME_API_URL = (import.meta.env.VITE_GAME_API_URL || '').replace(/\/+$/, '');
 
+import type { FeedbackCategory } from '../components/FeedbackModal';
+
 interface HomePageProps {
   onOpenAuth: (step: 'email' | 'signup' | 'signin') => void;
+  onOpenFeedback: (category?: FeedbackCategory) => void;
 }
 
-export function HomePage({ onOpenAuth }: HomePageProps) {
+export function HomePage({ onOpenAuth, onOpenFeedback }: HomePageProps) {
   const { user, getIdToken } = useAuth();
 
   const gamingSession: GamingSession = useMemo(
@@ -25,13 +28,14 @@ export function HomePage({ onOpenAuth }: HomePageProps) {
       apiBaseUrl: GAME_API_URL,
       getIdToken,
       onOpenAuth,
+      onOpenFeedback: (cat) => onOpenFeedback((cat as FeedbackCategory) || 'blackjack'),
     }),
-    [user, getIdToken, onOpenAuth],
+    [user, getIdToken, onOpenAuth, onOpenFeedback],
   );
 
   return (
     <>
-      <Hero />
+      <Hero onOpenAuth={onOpenAuth} />
       <Suspense fallback={null}>
         <LazyBlackjackTable session={gamingSession} standaloneSection />
       </Suspense>

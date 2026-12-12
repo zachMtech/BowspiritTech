@@ -1,10 +1,17 @@
-import { ArrowRight, Github, Linkedin, Mail, MapPin, Sparkles, Unlock } from 'lucide-react';
+import { ArrowRight, Github, Linkedin, Lock, Mail, MapPin, Sparkles, Unlock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { PROFILE } from '../data/profile';
+import { usePrivateContent } from '../hooks/usePrivateContent';
 
-export function Hero() {
+interface HeroProps {
+  onOpenAuth: (step: 'email' | 'signup' | 'signin') => void;
+}
+
+export function Hero({ onOpenAuth }: HeroProps) {
   const { user } = useAuth();
+  const { data: privateContent } = usePrivateContent();
+  const privateEmail = privateContent?.contact?.email;
 
   return (
     <section id="top" className="hero" style={{ paddingBottom: 32 }}>
@@ -25,10 +32,22 @@ export function Hero() {
                 <MapPin size={15} />
                 {PROFILE.location}
               </span>
-              <a href={`mailto:${PROFILE.email}`}>
-                <Mail size={15} />
-                {PROFILE.email}
-              </a>
+              {user && privateEmail ? (
+                <a href={`mailto:${privateEmail}`}>
+                  <Mail size={15} />
+                  {privateEmail}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => onOpenAuth('email')}
+                  style={{ fontSize: 'inherit', color: 'var(--text-muted)' }}
+                >
+                  <Lock size={14} />
+                  Sign in for direct email
+                </button>
+              )}
               <a href={PROFILE.githubUrl} target="_blank" rel="noreferrer">
                 <Github size={15} />
                 github.com/zachMtech
