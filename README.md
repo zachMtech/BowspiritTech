@@ -1,16 +1,23 @@
 # BowspiritTech
 
-A publicly hosted personal engineering portfolio and interactive AWS systems lab—built with TypeScript end to end to showcase full-stack engineering, event-driven ERP/manufacturing architecture, FinTech backend fundamentals, cloud infrastructure, and a bit of fun.
+A publicly hosted personal engineering portfolio and live AWS systems platform at **[bowspirittech.com](https://bowspirittech.com)** — built end-to-end in TypeScript to showcase full-stack engineering, ERP/WMS/manufacturing systems architecture, cloud infrastructure, automated testing, and interactive serverless games.
 
-## Vision
+## What's Live Today
 
-Start with a fast, clean **developer bio & experience hub**, then expand into live interactive modules backed by real AWS services so visitors and interviewers can both **use the apps** and **inspect the architecture** running underneath.
-
-### Planned Modules
-1. **Bio & Live Architecture Hub** — Background, ERP/WMS/manufacturing architecture highlights, skills, and live AWS health/telemetry for the site itself.
-2. **Manufacturing & ERP Event-Driven Pipeline** — Interactive order → WMS → shop-floor event simulator with queues, retries, Dead-Letter Queue (DLQ) replay, and observability.
-3. **FinTech Ledger & Settlement Sandbox** — Double-entry accounting ledger, ACID transactions, idempotent payment flows, and scheduled reconciliation reports.
-4. **The Arcade** — A custom-skinned Flappy Bird game built for fun, backed by an AWS global leaderboard (plus optional AI/automation experiment).
+1. **Multi-Page Portfolio & AWS Architecture Showcase (`apps/web`)**
+   - Flagship Systems, Skills & Domain Matrix, Experience & Education, and live AWS Architecture overview.
+   - Deployed to a private S3 bucket behind **CloudFront OAC**, free **ACM TLS**, and **CloudFront Security Headers** (HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy`).
+2. **Email-Verified Insider Engineering Lab & True Server-Gated Content (`apps/api`, `BowspiritAuthStack`, `BowspiritGameStack`)**
+   - Email-first sign-in/sign-up flow backed by **Amazon Cognito** (6-digit email verification) with Post-Confirmation Lambda → **Amazon SNS** visitor alerts.
+   - Personal About Me bio and Architecture Decision Records (ADRs) are stored in an encrypted, private **S3 bucket** (never in GitHub or the frontend JS bundle) and served strictly via `GET /insider/content` after Cognito JWT validation.
+   - Interactive **2D Sheet Cut Optimizer** (4×8 ft multi-sheet kerf-aware nesting demo) and **ERP Event / DLQ Replay Sandbox**.
+3. **Isolated Serverless Gaming Platform (`apps/gaming/*`)**
+   - **Bowspirit Blackjack** — Server-shuffled 3:2 Blackjack (guest trial hand carries exact net balance into Cognito signup).
+   - **Bowspirit Cabinet Factory (In Testing)** — Turn-based supply-chain & manufacturing simulation with competing vendors (**American Particle Board**, **Vietnamese Plywood**, **American Plywood**), crew hiring & daily payroll, fixed building lease, CapEx plant upgrades (In-House 2D Cut Optimizer, Barcode WMS Scanners, Automated EDI 856/810), daily supply-chain market events, and a live **Top Cabinet Plants (Net P&L)** leaderboard.
+   - **Shared DynamoDB Wallet & 10-Minute Refill Cron** — All games share one persisted DynamoDB player ledger via atomic updates; an **EventBridge** 10-minute cron refills 0-credit players back to 1,000 credits using a sparse GSI (`OutOfCreditsIndex`).
+4. **Automated Testing & Keyless CI/CD (`Vitest`, `GitHub Actions`, `AWS OIDC`)**
+   - **Vitest** unit test suites across pure game engines, 2D sheet-nesting geometry, and **AWS CDK template security assertions** (`aws-cdk-lib/assertions`).
+   - GitHub Actions runs `npm run lint` + `npm test` + Vite production build before assuming a short-lived IAM role pinned to immutable GitHub repo/owner IDs via OIDC (zero static AWS keys).
 
 ## Monorepo Layout
 
@@ -24,10 +31,20 @@ BowspiritTech/
 │       └── web/          # @bowspirit/gaming-web — Lazy-loaded game registry & UI modules
 ├── packages/
 │   └── shared/           # @bowspirit/shared — End-to-end TypeScript contracts
-├── infra/                # AWS CDK (TypeScript) Infrastructure as Code
+├── infra/                # AWS CDK (TypeScript) stacks + CDK security assertion tests
+├── .github/workflows/    # CI (PR lint/test/build/synth) & CD (keyless OIDC prod deploy)
 └── docs/
-    ├── ROADMAP.md              # Phased project plan & architecture overview
+    ├── ROADMAP.md              # Phased project plan & live status
     └── AWS_GETTING_STARTED.md  # Safe Day-1 AWS account & billing guardrail setup
+```
+
+## Common Commands
+
+```bash
+npm run dev:web   # Start local Vite dev server
+npm run lint      # Type-check all 6 workspaces
+npm test          # Run all Vitest unit tests (engines, nesting, CDK security assertions)
+npm run build     # Build all workspaces + code-split production web bundle
 ```
 
 ## Documentation

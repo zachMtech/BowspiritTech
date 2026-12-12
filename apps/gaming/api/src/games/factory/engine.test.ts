@@ -5,6 +5,8 @@ import {
   BASE_DAILY_OVERHEAD,
   createInitialFactoryState,
   EMPLOYEE_ROLES,
+  getEffectiveMaterialTerms,
+  MARKET_EVENTS,
   MATERIALS,
   MAX_ACTIVE_CONTRACTS,
   normalizeFactoryState,
@@ -439,6 +441,72 @@ describe('Cabinet Factory engine', () => {
       expect(hydrated.dailyPayroll).toBe(STARTER_PAYROLL);
       expect(hydrated.dailyCapacity).toBe(STARTER_CAPACITY);
       expect(hydrated.maxActiveContracts).toBe(MAX_ACTIVE_CONTRACTS);
+      expect(hydrated.activeMarketEvent.id).toBe('steady_market');
+    });
+  });
+
+  describe('Part 3: Daily Market & Supply-Chain Events', () => {
+    it('applies 20% discount to domestic materials during Domestic Mill Surplus without discounting imports', () => {
+      const state = createInitialFactoryState();
+      state.activeMarketEvent = MARKET_EVENTS.domestic_lumber_sale;
+
+      const particleTerms = getEffectiveMaterialTerms(state, 'american_particle_board');
+      expect(particleTerms.unitCost).toBe(Math.round(MATERIALS.american_particle_board.unitCost * 0.8));
+      expect(particleTerms.discountPct).toBe(20);
+
+      const plyTerms = getEffectiveMaterialTerms(state, 'american_plywood');
+      expect(plyTerms.unitCost).toBe(Math.round(MATERIALS.american_plywood.unitCost * 0.8));
+
+      const importTerms = getEffectiveMaterialTerms(state, 'vietnamese_plywood');
+      expect(importTerms.unitCost).toBe(MATERIALS.vietnamese_plywood.unitCost);
+      expect(importTerms.discountPct).toBe(0);
+
+      const orderRes = applyFactoryAction(state, 1000, {
+        action: 'order_material',
+        materialId: 'american_plywood',
+        quantity: 2,
+      });
+      expect(orderRes.ok).toBe(true);
+      if (!orderRes.ok) return;
+      expect(orderRes.newBalance).toBe(1000 - plyTerms.unitCost * 2);
+    });
+
+    it('adds +2 days lead time to Vietnamese Plywood during Port Congestion', () => {
+      const state = createInitialFactoryState();
+      state.activeMarketEvent = MARKET_EVENTS.port_congestion;
+
+      const orderRes = applyFactoryAction(state, 1000, {
+        action: 'order_material',
+        materialId: 'vietnamese_plywood',
+        quantity: 2,
+      });
+      expect(orderRes.ok).toBe(true);
+      if (!orderRes.ok) return;
+      // Normal 3d lead + 2d port delay = Day 1 + 5 = Day 6
+      expect(orderRes.factory.openPOs[0].arrivesOnDay).toBe(6);
+    });
+
+    it('applies +25% bonus payout on Luxury Showroom orders during Custom Showroom Surge', () => {
+      const state = createInitialFactoryState();
+      state.activeMarketEvent = MARKET_EVENTS.luxury_showroom_boom;
+
+      const luxury = state.availableContracts.find((c) => c.channelType === 'luxury')!;
+      const accepted = applyFactoryAction(state, 1000, {
+        action: 'accept_contract',
+        contractId: luxury.contractId,
+      });
+      expect(accepted.ok).toBe(true);
+      if (!accepted.ok) return;
+
+      accepted.factory.finishedInventory.tier3 = luxury.quantity;
+      const shipped = applyFactoryAction(accepted.factory, 1000, {
+        action: 'ship_contract',
+        contractId: luxury.contractId,
+        shipTier: 3,
+      });
+      expect(shipped.ok).toBe(true);
+      if (!shipped.ok) return;
+      expect(shipped.newBalance).toBe(1000 + Math.round(luxury.totalPayout * 1.25));
     });
   });
 });

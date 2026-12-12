@@ -9,6 +9,36 @@ export type EmployeeRoleId =
 
 export type UpgradeId = 'cut_optimizer' | 'wms_scanners' | 'edi_automation';
 
+export type MarketEventId =
+  | 'steady_market'
+  | 'port_congestion'
+  | 'domestic_lumber_sale'
+  | 'bigbox_rush_bonus'
+  | 'luxury_showroom_boom';
+
+export interface MarketEvent {
+  id: MarketEventId;
+  title: string;
+  severity: 'info' | 'opportunity' | 'warning';
+  description: string;
+  /** Applied dynamically to Vietnamese Plywood orders on this day */
+  importLeadTimeDelta?: number;
+  /** Discount percentage on domestic American materials on this day */
+  domesticDiscountPct?: number;
+  /** Payout bonus percentage on Big-Box shipments on this day */
+  bigboxBonusPct?: number;
+  /** Payout bonus percentage on Luxury Showroom shipments on this day */
+  luxuryBonusPct?: number;
+}
+
+export interface FactoryLeaderboardEntry {
+  displayName: string;
+  netProfit: number;
+  contractsCompleted: number;
+  day: number;
+  crewCount: number;
+}
+
 export interface MaterialSpec {
   id: MaterialId;
   name: string;
@@ -87,6 +117,7 @@ export interface FactoryEvent {
     | 'EMPLOYEE_RELEASED'
     | 'UPGRADE_INSTALLED'
     | 'PAYROLL_SHORTFALL'
+    | 'MARKET_EVENT'
     | 'SHIFT_CLOSED';
   summary: string;
   deltaCredits?: number;
@@ -107,6 +138,7 @@ export interface FactoryState {
   activeContracts: CustomerContract[];
   employees: HiredEmployee[];
   upgrades: UpgradeId[];
+  activeMarketEvent: MarketEvent;
   yieldProgress: number;
   contractsCompleted: number;
   chargebacksCount: number;
@@ -127,4 +159,8 @@ export interface FactoryApiResponse {
   factory: FactoryState;
   notice: string | null;
   error?: string;
+}
+
+export interface FactoryLeaderboardResponse {
+  leaderboard: FactoryLeaderboardEntry[];
 }

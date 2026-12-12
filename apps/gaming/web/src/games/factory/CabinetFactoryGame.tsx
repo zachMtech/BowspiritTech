@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   ArrowRight,
   Building2,
@@ -16,6 +17,8 @@ import {
   RefreshCw,
   RotateCcw,
   ShoppingCart,
+  TrendingUp,
+  Trophy,
   Truck,
   UserMinus,
   UserPlus,
@@ -25,6 +28,9 @@ import {
 import type {
   EmployeeRoleSpec,
   FactoryApiResponse,
+  FactoryLeaderboardEntry,
+  FactoryLeaderboardResponse,
+  MarketEvent,
   MaterialId,
   MaterialSpec,
   QualityTier,
@@ -34,8 +40,23 @@ import '../../styles/gaming.css';
 
 const ORDER_QTYS = [1, 3, 5, 10, 20];
 
+const DEFAULT_MARKET_EVENT: MarketEvent = {
+  id: 'steady_market',
+  title: 'Steady Market Operations',
+  severity: 'info',
+  description: 'Standard vendor lead times, material pricing, and retail payouts across all channels today.',
+};
+
 function tierKey(tier: QualityTier): 'tier1' | 'tier2' | 'tier3' {
   return tier === 1 ? 'tier1' : tier === 2 ? 'tier2' : 'tier3';
+}
+
+function tierAccentClass(tier: QualityTier): string {
+  return tier === 1 ? 'tier-1-accent' : tier === 2 ? 'tier-2-accent' : 'tier-3-accent';
+}
+
+function tierBadgeClass(tier: QualityTier): string {
+  return tier === 1 ? 'badge-cyan' : tier === 2 ? 'badge-amber' : 'factory-badge-violet';
 }
 
 function materialName(materials: MaterialSpec[], id: MaterialId): string {
@@ -72,6 +93,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
   const apiUrl = apiBaseUrl.replace(/\/+$/, '');
 
   const [data, setData] = useState<FactoryApiResponse | null>(null);
+  const [leaderboard, setLeaderboard] = useState<FactoryLeaderboardEntry[]>([]);
   const [orderQty, setOrderQty] = useState<Record<MaterialId, number>>({
     american_particle_board: 3,
     vietnamese_plywood: 3,
@@ -82,6 +104,20 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetInput, setResetInput] = useState('');
+
+  const loadLeaderboard = useCallback(async () => {
+    if (!apiUrl) return;
+    try {
+      const res = await fetch(`${apiUrl}/factory/leaderboard`);
+      if (!res.ok) return;
+      const payload = (await res.json()) as FactoryLeaderboardResponse;
+      if (Array.isArray(payload.leaderboard)) {
+        setLeaderboard(payload.leaderboard);
+      }
+    } catch {
+      // Non-fatal leaderboard fetch
+    }
+  }, [apiUrl]);
 
   const loadState = useCallback(async () => {
     if (!user || !apiUrl) return;
@@ -107,12 +143,13 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
   }, [user, apiUrl, getIdToken]);
 
   useEffect(() => {
+    void loadLeaderboard();
     if (user) {
       void loadState();
     } else {
       setData(null);
     }
-  }, [user, loadState]);
+  }, [user, loadState, loadLeaderboard]);
 
   const sendAction = async (body: Record<string, unknown>) => {
     if (!user || !apiUrl) return;
@@ -139,6 +176,9 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
       }
       setData(payload);
       if (payload.notice) setNotice(payload.notice);
+      if (body.action === 'ship_contract' || body.action === 'next_day' || body.action === 'reset_factory') {
+        void loadLeaderboard();
+      }
     } catch {
       setError('Network error executing factory action.');
     } finally {
@@ -151,67 +191,67 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <FactoryTestingBanner />
         <div className="card" style={{ gap: 18, padding: 28 }}>
-        <div className="card-top">
-          <span className="badge badge-amber mono">
-            <Factory size={12} />
-            Turn-Based Supply Chain &amp; ERP Game
-          </span>
-          <span className="badge badge-cyan mono">Shared DynamoDB Credits</span>
-        </div>
-
-        <div>
-          <h3 style={{ fontSize: '1.35rem', marginBottom: 6 }}>Bowspirit Cabinet Factory</h3>
-          <p className="card-summary" style={{ maxWidth: 740 }}>
-            Run a turn-based cabinet plant using your shared Bowspirit Credits bankroll. Procure{' '}
-            <strong>American Particle Board</strong>, <strong>Vietnamese Plywood</strong>, and{' '}
-            <strong>American Plywood</strong> from competing vendors, hire shop crew on daily payroll, install
-            in-house 2D cut optimization &amp; EDI automation upgrades, fulfill retail contracts before SLA
-            chargebacks hit, and take your profits right back to the Blackjack table anytime.
-          </p>
-        </div>
-
-        <div className="labs-grid">
-          <div className="about-mini-card">
-            <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--accent)' }}>
-              TIER 1 · 2-DAY LEAD · 45 CR
+          <div className="card-top">
+            <span className="badge badge-amber mono">
+              <Factory size={12} />
+              Turn-Based Supply Chain &amp; ERP Game
             </span>
-            <strong>American Particle Board</strong>
-            <p className="card-summary" style={{ fontSize: '0.84rem' }}>
-              Low-cost domestic sheets for high-margin budget &amp; RTA outlet orders.
+            <span className="badge badge-cyan mono">Shared DynamoDB Credits</span>
+          </div>
+
+          <div>
+            <h3 style={{ fontSize: '1.35rem', marginBottom: 6 }}>Bowspirit Cabinet Factory</h3>
+            <p className="card-summary" style={{ maxWidth: 740 }}>
+              Run a turn-based cabinet plant using your shared Bowspirit Credits bankroll. Procure{' '}
+              <strong>American Particle Board</strong>, <strong>Vietnamese Plywood</strong>, and{' '}
+              <strong>American Plywood</strong> from competing vendors, manage daily supply-chain market events, hire
+              shop crew on daily payroll, install in-house 2D cut optimization &amp; EDI automation upgrades, and
+              climb the Top Cabinet Plants P&amp;L leaderboard.
             </p>
           </div>
-          <div className="about-mini-card">
-            <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--amber)' }}>
-              TIER 2 · 3-DAY LEAD · 75 CR
-            </span>
-            <strong>Vietnamese Plywood</strong>
-            <p className="card-summary" style={{ fontSize: '0.84rem' }}>
-              Mid-grade import plywood for Big-Box Retail contracts — requires lead-time planning.
-            </p>
-          </div>
-          <div className="about-mini-card">
-            <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--green)' }}>
-              TIER 3 · 1-DAY LEAD · 120 CR
-            </span>
-            <strong>American Plywood</strong>
-            <p className="card-summary" style={{ fontSize: '0.84rem' }}>
-              Premium domestic plywood with next-day truck delivery for luxury showroom margins.
-            </p>
-          </div>
-        </div>
 
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-primary" onClick={() => onOpenAuth('email')}>
-            <Lock size={15} />
-            Sign In / Create Account to Open Plant
-          </button>
-          {onSelectGame && (
-            <button type="button" className="btn btn-secondary" onClick={() => onSelectGame('blackjack')}>
-              Play Free Blackjack Hand First
-              <ArrowRight size={15} />
+          <div className="labs-grid">
+            <div className="about-mini-card tier-1-accent">
+              <span className="mono" style={{ fontSize: '0.72rem', color: '#38bdf8' }}>
+                TIER 1 · 2-DAY LEAD · 45 CR
+              </span>
+              <strong>American Particle Board</strong>
+              <p className="card-summary" style={{ fontSize: '0.84rem' }}>
+                Low-cost domestic sheets for high-margin budget &amp; RTA outlet orders.
+              </p>
+            </div>
+            <div className="about-mini-card tier-2-accent">
+              <span className="mono" style={{ fontSize: '0.72rem', color: '#f59e0b' }}>
+                TIER 2 · 3-DAY LEAD · 75 CR
+              </span>
+              <strong>Vietnamese Plywood</strong>
+              <p className="card-summary" style={{ fontSize: '0.84rem' }}>
+                Mid-grade import plywood for Big-Box Retail contracts — watch for port congestion delays!
+              </p>
+            </div>
+            <div className="about-mini-card tier-3-accent">
+              <span className="mono" style={{ fontSize: '0.72rem', color: '#c4b5fd' }}>
+                TIER 3 · 1-DAY LEAD · 120 CR
+              </span>
+              <strong>American Plywood</strong>
+              <p className="card-summary" style={{ fontSize: '0.84rem' }}>
+                Premium domestic plywood with next-day truck delivery for luxury showroom margins.
+              </p>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-primary" onClick={() => onOpenAuth('email')}>
+              <Lock size={15} />
+              Sign In / Create Account to Open Plant
             </button>
-          )}
-        </div>
+            {onSelectGame && (
+              <button type="button" className="btn btn-secondary" onClick={() => onSelectGame('blackjack')}>
+                Play Free Blackjack Hand First
+                <ArrowRight size={15} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -230,14 +270,35 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
   const shopUpgrades = data.shopUpgrades ?? [];
   const employees = factory.employees ?? [];
   const upgrades = factory.upgrades ?? [];
+  const marketEvent = factory.activeMarketEvent ?? DEFAULT_MARKET_EVENT;
   const dailyPayroll = factory.dailyPayroll ?? 0;
   const totalDailyBurn = factory.dailyOverhead + dailyPayroll;
   const maxActiveContracts = factory.maxActiveContracts ?? 3;
   const remainingCapacity = Math.max(0, factory.dailyCapacity - factory.builtToday);
+  const usedCapacityPct =
+    factory.dailyCapacity > 0 ? Math.min(100, Math.round((factory.builtToday / factory.dailyCapacity) * 100)) : 0;
   const netProfit = factory.totalRevenue - factory.totalExpenses;
   const hasCutOptimizer = upgrades.includes('cut_optimizer');
   const craftsmenCount = employees.filter((e) => e.roleId === 'master_craftsman').length;
   const hasEdiAutomation = upgrades.includes('edi_automation');
+
+  const effectiveMaterialTerms = (mat: MaterialSpec) => {
+    const discountPct =
+      marketEvent.domesticDiscountPct &&
+      (mat.id === 'american_particle_board' || mat.id === 'american_plywood')
+        ? marketEvent.domesticDiscountPct
+        : 0;
+    const leadDelta =
+      marketEvent.importLeadTimeDelta && mat.id === 'vietnamese_plywood'
+        ? marketEvent.importLeadTimeDelta
+        : 0;
+    return {
+      unitCost: Math.round(mat.unitCost * (1 - discountPct / 100)),
+      leadTimeDays: mat.leadTimeDays + leadDelta,
+      discountPct,
+      leadDelta,
+    };
+  };
 
   const findEligibleShipTier = (minTier: QualityTier, qty: number): QualityTier | null => {
     for (const t of [1, 2, 3] as QualityTier[]) {
@@ -252,15 +313,27 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
     let bonusPct = 0;
     if (tier >= 2) bonusPct += craftsmenCount * 10;
     if (hasEdiAutomation && (channelType === 'bigbox' || channelType === 'luxury')) bonusPct += 15;
+    if (marketEvent.bigboxBonusPct && channelType === 'bigbox') bonusPct += marketEvent.bigboxBonusPct;
+    if (marketEvent.luxuryBonusPct && channelType === 'luxury') bonusPct += marketEvent.luxuryBonusPct;
     return {
       amount: Math.round(basePayout * (1 + bonusPct / 100)),
       bonusPct,
     };
   };
 
+  const capBarColor =
+    employees.length === 0
+      ? '#f43f5e'
+      : usedCapacityPct >= 100
+        ? '#64748b'
+        : usedCapacityPct >= 75
+          ? '#f59e0b'
+          : '#34d399';
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <FactoryTestingBanner />
+
       <div className="factory-topbar">
         <div className="factory-kpis mono">
           <div className="factory-kpi">
@@ -284,7 +357,16 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
           </div>
           <div className="factory-kpi">
             <span className="factory-kpi-label">SHOP CAPACITY</span>
-            <strong style={{ color: remainingCapacity > 0 ? 'var(--green)' : 'var(--text-subtle)' }}>
+            <strong
+              style={{
+                color:
+                  employees.length === 0
+                    ? '#fb7185'
+                    : remainingCapacity > 0
+                      ? 'var(--green)'
+                      : 'var(--text-subtle)',
+              }}
+            >
               {remainingCapacity} / {factory.dailyCapacity} left
             </strong>
           </div>
@@ -348,6 +430,38 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
         </div>
       </div>
 
+      {/* Daily Supply-Chain Market Event Banner (ISA-101 Semantic Severity) */}
+      <div className={`factory-market-banner severity-${marketEvent.severity}`} role="status">
+        <div className="factory-market-lead">
+          {marketEvent.severity === 'opportunity' ? (
+            <TrendingUp size={18} color="#34d399" style={{ flexShrink: 0, marginTop: 2 }} />
+          ) : marketEvent.severity === 'warning' ? (
+            <AlertTriangle size={18} color="#fb7185" style={{ flexShrink: 0, marginTop: 2 }} />
+          ) : (
+            <Activity size={18} color="#38bdf8" style={{ flexShrink: 0, marginTop: 2 }} />
+          )}
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span
+                className={`badge mono ${
+                  marketEvent.severity === 'opportunity'
+                    ? 'badge-green'
+                    : marketEvent.severity === 'warning'
+                      ? 'factory-badge-rose'
+                      : 'badge-cyan'
+                }`}
+              >
+                DAY {factory.day} MARKET FEED
+              </span>
+              <strong style={{ fontSize: '0.92rem' }}>{marketEvent.title}</strong>
+            </div>
+            <p className="card-summary" style={{ margin: '3px 0 0', fontSize: '0.82rem' }}>
+              {marketEvent.description}
+            </p>
+          </div>
+        </div>
+      </div>
+
       {error && (
         <div className="auth-banner auth-banner-error" role="alert">
           <AlertTriangle size={16} />
@@ -381,6 +495,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
       )}
 
       <div className="factory-grid">
+        {/* Column 1: Inbound Supply Chain (Cyan Telemetry) */}
         <div className="card" style={{ gap: 14 }}>
           <div className="card-top">
             <span className="badge badge-cyan mono">
@@ -395,20 +510,45 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {materials.map((mat) => {
               const qty = orderQty[mat.id] ?? 3;
-              const cost = mat.unitCost * qty;
+              const terms = effectiveMaterialTerms(mat);
+              const cost = terms.unitCost * qty;
               const canAfford = balance >= cost;
 
               return (
-                <div key={mat.id} className="factory-subcard">
+                <div key={mat.id} className={`factory-subcard ${tierAccentClass(mat.tier)}`}>
                   <div className="card-top">
-                    <strong style={{ fontSize: '0.95rem' }}>{mat.name}</strong>
-                    <span className="badge badge-amber mono">{mat.unitCost} cr</span>
+                    <strong style={{ fontSize: '0.94rem' }}>{mat.name}</strong>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      {terms.discountPct > 0 && (
+                        <span
+                          className="mono"
+                          style={{
+                            fontSize: '0.72rem',
+                            color: 'var(--text-subtle)',
+                            textDecoration: 'line-through',
+                          }}
+                        >
+                          {mat.unitCost}
+                        </span>
+                      )}
+                      <span
+                        className={`badge mono ${terms.discountPct > 0 ? 'badge-green' : 'badge-amber'}`}
+                      >
+                        {terms.unitCost} cr{terms.discountPct > 0 ? ` (-${terms.discountPct}%)` : ''}
+                      </span>
+                    </div>
                   </div>
                   <div className="mono" style={{ fontSize: '0.73rem', color: 'var(--text-subtle)' }}>
-                    {mat.vendor} · {mat.tierLabel} ·{' '}
-                    <span style={{ color: 'var(--accent)' }}>{mat.leadTimeDays}d lead</span>
+                    {mat.vendor} ·{' '}
+                    <span className={`badge ${tierBadgeClass(mat.tier)}`} style={{ padding: '1px 6px' }}>
+                      Tier {mat.tier}
+                    </span>{' '}
+                    ·{' '}
+                    <span style={{ color: terms.leadDelta > 0 ? '#fb7185' : '#38bdf8', fontWeight: 600 }}>
+                      {terms.leadTimeDays}d lead{terms.leadDelta > 0 ? ` (+${terms.leadDelta}d delay)` : ''}
+                    </span>
                   </div>
-                  <p className="card-summary" style={{ fontSize: '0.8rem', margin: '2px 0 6px' }}>
+                  <p className="card-summary" style={{ fontSize: '0.8rem', margin: '3px 0 6px' }}>
                     {mat.description}
                   </p>
                   <div
@@ -474,6 +614,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
           </div>
         </div>
 
+        {/* Column 2: WIP & Shop Floor (Amber WIP + Tier Identity) */}
         <div className="card" style={{ gap: 14 }}>
           <div className="card-top">
             <span className="badge badge-amber mono">
@@ -481,8 +622,18 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
               2. Inventory &amp; Shop Floor
             </span>
             <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
-              Cap: {remainingCapacity}/{factory.dailyCapacity}
+              Used {factory.builtToday}/{factory.dailyCapacity}
             </span>
+          </div>
+
+          <div className="factory-cap-track" aria-label="Daily shop capacity utilization">
+            <div
+              className="factory-cap-fill"
+              style={{
+                width: `${employees.length === 0 ? 100 : usedCapacityPct}%`,
+                background: capBarColor,
+              }}
+            />
           </div>
 
           <div>
@@ -503,15 +654,20 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
                 const onHand = factory.rawInventory[mat.id] ?? 0;
                 const maxBuildable = Math.min(onHand, remainingCapacity);
                 return (
-                  <div key={mat.id} className="factory-subcard">
+                  <div key={mat.id} className={`factory-subcard ${tierAccentClass(mat.tier)}`}>
                     <div className="card-top">
                       <div>
-                        <strong style={{ fontSize: '0.9rem' }}>Tier {mat.tier} Cabinets</strong>
+                        <strong style={{ fontSize: '0.92rem' }}>Tier {mat.tier} Cabinets</strong>
                         <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
                           Uses {mat.name}
                         </div>
                       </div>
-                      <span className="badge badge-cyan mono">{onHand} sheets</span>
+                      <span
+                        className={`badge mono ${onHand > 0 ? tierBadgeClass(mat.tier) : ''}`}
+                        style={onHand === 0 ? { opacity: 0.55 } : undefined}
+                      >
+                        {onHand} sheets
+                      </span>
                     </div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
                       <button
@@ -542,7 +698,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
           </div>
 
           {hasCutOptimizer && (
-            <div className="factory-row mono" style={{ borderColor: 'rgba(52, 211, 153, 0.4)' }}>
+            <div className="factory-row mono" style={{ borderColor: 'rgba(52, 211, 153, 0.45)' }}>
               <span style={{ color: 'var(--green)' }}>2D Cut Optimizer Yield</span>
               <strong>{factory.yieldProgress ?? 0} / 4 toward +1 free sheet</strong>
             </div>
@@ -554,19 +710,25 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
               FINISHED CABINETS READY TO SHIP
             </div>
             <div className="factory-finished-grid mono">
-              <div className="factory-finished-tile">
+              <div className="factory-finished-tile tier-1-accent">
                 <span>Tier 1</span>
-                <strong>{factory.finishedInventory.tier1}</strong>
+                <strong style={{ color: factory.finishedInventory.tier1 > 0 ? '#38bdf8' : 'var(--text-subtle)' }}>
+                  {factory.finishedInventory.tier1}
+                </strong>
                 <small>Economy</small>
               </div>
-              <div className="factory-finished-tile">
+              <div className="factory-finished-tile tier-2-accent">
                 <span>Tier 2</span>
-                <strong style={{ color: 'var(--amber)' }}>{factory.finishedInventory.tier2}</strong>
+                <strong style={{ color: factory.finishedInventory.tier2 > 0 ? '#f59e0b' : 'var(--text-subtle)' }}>
+                  {factory.finishedInventory.tier2}
+                </strong>
                 <small>Standard</small>
               </div>
-              <div className="factory-finished-tile">
+              <div className="factory-finished-tile tier-3-accent">
                 <span>Tier 3</span>
-                <strong style={{ color: 'var(--green)' }}>{factory.finishedInventory.tier3}</strong>
+                <strong style={{ color: factory.finishedInventory.tier3 > 0 ? '#c4b5fd' : 'var(--text-subtle)' }}>
+                  {factory.finishedInventory.tier3}
+                </strong>
                 <small>Premium</small>
               </div>
             </div>
@@ -580,6 +742,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
           </div>
         </div>
 
+        {/* Column 3: Outbound Revenue & SLA Priority */}
         <div className="card" style={{ gap: 14 }}>
           <div className="card-top">
             <span className="badge badge-green mono">
@@ -605,23 +768,41 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
                   const daysLeft = (c.dueOnDay ?? factory.day) - factory.day;
                   const shipTier = findEligibleShipTier(c.minTier, c.quantity);
                   const payoutInfo = previewPayout(c.totalPayout, c.channelType, shipTier ?? c.minTier);
+                  const isUrgent = daysLeft <= 1;
+                  const stateClass = shipTier
+                    ? 'factory-contract-ready'
+                    : isUrgent
+                      ? 'factory-contract-urgent'
+                      : tierAccentClass(c.minTier);
 
                   return (
-                    <div
-                      key={c.contractId}
-                      className="factory-subcard"
-                      style={{ borderColor: daysLeft <= 1 ? 'rgba(244, 63, 94, 0.55)' : undefined }}
-                    >
+                    <div key={c.contractId} className={`factory-subcard ${stateClass}`}>
                       <div className="card-top">
                         <strong style={{ fontSize: '0.9rem' }}>{c.customerName}</strong>
                         <span className="badge badge-green mono">
                           +{payoutInfo.amount} cr{payoutInfo.bonusPct > 0 ? ` (+${payoutInfo.bonusPct}%)` : ''}
                         </span>
                       </div>
-                      <div className="mono" style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
-                        {c.contractId} · {c.quantity}× Tier {c.minTier}+ ·{' '}
-                        <span style={{ color: daysLeft <= 1 ? '#fb7185' : 'var(--amber)' }}>
-                          Due Day {c.dueOnDay} ({daysLeft}d left)
+                      <div
+                        className="mono"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          flexWrap: 'wrap',
+                          fontSize: '0.73rem',
+                          color: 'var(--text-muted)',
+                        }}
+                      >
+                        <span>{c.contractId}</span>
+                        <span className={`badge ${tierBadgeClass(c.minTier)}`} style={{ padding: '1px 6px' }}>
+                          {c.quantity}× Tier {c.minTier}+
+                        </span>
+                        <span
+                          className={`badge ${isUrgent ? 'factory-badge-rose' : 'badge-amber'}`}
+                          style={{ padding: '1px 6px' }}
+                        >
+                          Due Day {c.dueOnDay} ({daysLeft}d)
                         </span>
                       </div>
                       <div className="mono" style={{ fontSize: '0.7rem', color: 'var(--text-subtle)' }}>
@@ -629,13 +810,13 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
                       </div>
                       <button
                         type="button"
-                        className="btn btn-primary"
+                        className={`btn ${shipTier ? 'factory-btn-ship' : 'btn-secondary'}`}
                         disabled={busy || !shipTier}
                         style={{
                           marginTop: 6,
                           padding: '6px 10px',
                           fontSize: '0.78rem',
-                          opacity: shipTier ? 1 : 0.45,
+                          opacity: shipTier ? 1 : 0.5,
                         }}
                         onClick={() =>
                           shipTier &&
@@ -647,7 +828,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
                         }
                       >
                         {shipTier
-                          ? `Ship ${c.quantity}× Tier ${shipTier} (+${payoutInfo.amount} cr)`
+                          ? `Ready! Ship ${c.quantity}× Tier ${shipTier} (+${payoutInfo.amount} cr)`
                           : `Need ${c.quantity}× Tier ${c.minTier}+ Finished`}
                       </button>
                     </div>
@@ -662,36 +843,44 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
               OPEN CUSTOMER ORDER BOARD (REFRESHES DAILY)
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {factory.availableContracts.map((c) => (
-                <div key={c.contractId} className="factory-subcard">
-                  <div className="card-top">
-                    <strong style={{ fontSize: '0.88rem' }}>{c.customerName}</strong>
-                    <span className="badge badge-amber mono">{c.unitPrice} cr/ea</span>
+              {factory.availableContracts.map((c) => {
+                const boosted = previewPayout(c.totalPayout, c.channelType, c.minTier);
+                return (
+                  <div key={c.contractId} className={`factory-subcard ${tierAccentClass(c.minTier)}`}>
+                    <div className="card-top">
+                      <strong style={{ fontSize: '0.88rem' }}>{c.customerName}</strong>
+                      <span className="badge badge-amber mono">{c.unitPrice} cr/ea</span>
+                    </div>
+                    <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                      <span className={`badge ${tierBadgeClass(c.minTier)}`} style={{ padding: '1px 6px' }}>
+                        {c.quantity}× Tier {c.minTier}+
+                      </span>{' '}
+                      · {c.leadTimeDays}d SLA ·{' '}
+                      <strong style={{ color: 'var(--green)' }}>
+                        {boosted.amount} cr{boosted.bonusPct > 0 ? ` (+${boosted.bonusPct}%)` : ''}
+                      </strong>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+                      <span className="mono" style={{ fontSize: '0.7rem', color: 'var(--text-subtle)' }}>
+                        Chargeback: -{c.chargebackPenalty} cr
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={busy || factory.activeContracts.length >= maxActiveContracts}
+                        style={{
+                          padding: '5px 10px',
+                          fontSize: '0.76rem',
+                          opacity: factory.activeContracts.length >= maxActiveContracts ? 0.45 : 1,
+                        }}
+                        onClick={() => void sendAction({ action: 'accept_contract', contractId: c.contractId })}
+                      >
+                        Accept Order
+                      </button>
+                    </div>
                   </div>
-                  <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                    {c.quantity}× Tier {c.minTier}+ · {c.leadTimeDays}d SLA · Total{' '}
-                    <strong style={{ color: 'var(--green)' }}>{c.totalPayout} cr</strong>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
-                    <span className="mono" style={{ fontSize: '0.7rem', color: 'var(--text-subtle)' }}>
-                      Chargeback: -{c.chargebackPenalty} cr
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      disabled={busy || factory.activeContracts.length >= maxActiveContracts}
-                      style={{
-                        padding: '5px 10px',
-                        fontSize: '0.76rem',
-                        opacity: factory.activeContracts.length >= maxActiveContracts ? 0.45 : 1,
-                      }}
-                      onClick={() => void sendAction({ action: 'accept_contract', contractId: c.contractId })}
-                    >
-                      Accept Order
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -710,7 +899,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
             </span>
           </div>
 
-          <div className="factory-row mono" style={{ borderColor: 'rgba(245, 158, 11, 0.35)' }}>
+          <div className="factory-row mono" style={{ borderColor: 'rgba(245, 158, 11, 0.4)' }}>
             <span>
               <strong>Building Lease</strong> · Fixed shop rent (minimum daily burn)
             </span>
@@ -799,7 +988,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
 
         <div className="card" style={{ gap: 14 }}>
           <div className="card-top">
-            <span className="badge badge-green mono">
+            <span className="badge factory-badge-violet mono">
               <Cpu size={12} />
               5. Plant Systems &amp; CapEx Upgrades
             </span>
@@ -816,8 +1005,7 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
               return (
                 <div
                   key={upg.id}
-                  className="factory-subcard"
-                  style={{ borderColor: owned ? 'rgba(52, 211, 153, 0.5)' : undefined }}
+                  className={`factory-subcard ${owned ? 'factory-contract-ready' : 'tier-3-accent'}`}
                 >
                   <div className="card-top">
                     <strong style={{ fontSize: '0.94rem' }}>{upg.name}</strong>
@@ -864,33 +1052,80 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
         </div>
       </div>
 
-      <div className="card" style={{ gap: 10 }}>
-        <div className="card-top">
-          <span className="badge badge-cyan mono">Live ERP / WMS Transaction Ledger</span>
-          <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-subtle)' }}>
-            Persisted in AWS DynamoDB · Shared with Blackjack
-          </span>
-        </div>
-        <div className="event-log">
-          {factory.events.slice(0, 8).map((evt) => (
-            <div key={evt.id} className="event-row">
-              <div className="event-row-top mono">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span className="tag">Day {evt.day}</span>
-                  <strong style={{ color: 'var(--accent)', fontSize: '0.76rem' }}>{evt.type}</strong>
+      {/* Bottom Row: Live ERP Ledger + Top Cabinet Plants Leaderboard */}
+      <div className="factory-bottom-grid">
+        <div className="card" style={{ gap: 10 }}>
+          <div className="card-top">
+            <span className="badge badge-cyan mono">Live ERP / WMS Transaction Ledger</span>
+            <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-subtle)' }}>
+              Persisted in AWS DynamoDB
+            </span>
+          </div>
+          <div className="event-log">
+            {factory.events.slice(0, 8).map((evt) => (
+              <div key={evt.id} className="event-row">
+                <div className="event-row-top mono">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span className="tag">Day {evt.day}</span>
+                    <strong style={{ color: 'var(--accent)', fontSize: '0.76rem' }}>{evt.type}</strong>
+                  </div>
+                  {typeof evt.deltaCredits === 'number' && (
+                    <span className={`badge ${evt.deltaCredits >= 0 ? 'badge-green' : 'badge-amber'}`}>
+                      {evt.deltaCredits >= 0 ? '+' : ''}
+                      {evt.deltaCredits.toLocaleString()} cr
+                    </span>
+                  )}
                 </div>
-                {typeof evt.deltaCredits === 'number' && (
-                  <span className={`badge ${evt.deltaCredits >= 0 ? 'badge-green' : 'badge-amber'}`}>
-                    {evt.deltaCredits >= 0 ? '+' : ''}
-                    {evt.deltaCredits.toLocaleString()} cr
+                <div className="event-row-detail">
+                  <span>{evt.summary}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="card" style={{ gap: 12 }}>
+          <div className="card-top">
+            <span className="badge badge-amber mono">
+              <Trophy size={12} />
+              Top Cabinet Plants (Net P&amp;L)
+            </span>
+            <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
+              Live DynamoDB
+            </span>
+          </div>
+
+          {leaderboard.length === 0 ? (
+            <p className="card-summary" style={{ fontSize: '0.84rem' }}>
+              Ship your first customer order to claim #1 on the Bowspirit Cabinet Factory leaderboard!
+            </p>
+          ) : (
+            <div className="bj-leader-list mono">
+              {leaderboard.map((row, idx) => (
+                <div key={`${row.displayName}-${idx}`} className="bj-leader-row">
+                  <div>
+                    <div style={{ fontSize: '0.84rem' }}>
+                      <span style={{ color: 'var(--text-subtle)', marginRight: 6 }}>#{idx + 1}</span>
+                      <strong>{row.displayName}</strong>
+                    </div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-subtle)' }}>
+                      Day {row.day} · {row.crewCount} crew · {row.contractsCompleted} shipped
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      color: row.netProfit >= 0 ? 'var(--green)' : '#fb7185',
+                      fontWeight: 700,
+                      fontSize: '0.86rem',
+                    }}
+                  >
+                    {row.netProfit >= 0 ? '+' : ''}
+                    {row.netProfit.toLocaleString()} cr
                   </span>
-                )}
-              </div>
-              <div className="event-row-detail">
-                <span>{evt.summary}</span>
-              </div>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
         </div>
       </div>
 

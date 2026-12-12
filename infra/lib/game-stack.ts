@@ -225,6 +225,12 @@ export class BowspiritGameStack extends Stack {
       authorizer: jwtAuthorizer,
     });
 
+    httpApi.addRoutes({
+      path: '/factory/leaderboard',
+      methods: [apigwv2.HttpMethod.GET],
+      integration: factoryIntegration,
+    });
+
     // Truly private S3 bucket for server-gated About Me bio & Insider ADRs (never in GitHub or frontend bundle)
     const privateContentBucket = new s3.Bucket(this, 'PrivateContentBucket', {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,

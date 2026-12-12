@@ -76,6 +76,13 @@ describe('BowspiritTech AWS CDK Security & Architecture Assertions', () => {
       });
     }
 
+    // Public read-only leaderboards (no PII exposed)
+    for (const publicRoute of ['GET /blackjack/leaderboard', 'GET /factory/leaderboard']) {
+      template.hasResourceProperties('AWS::ApiGatewayV2::Route', {
+        RouteKey: publicRoute,
+      });
+    }
+
     // 5. EventBridge 10-minute refill cron must be configured
     template.hasResourceProperties('AWS::Events::Rule', {
       Name: 'bowspirit-blackjack-refill-10m',

@@ -9,6 +9,7 @@ import {
 import {
   STARTING_CREDITS,
   type ActiveHand,
+  type FactoryLeaderboardEntry,
   type FactoryState,
   type GuestCarryover,
   type LeaderboardEntry,
@@ -201,5 +202,35 @@ export async function fetchChipLeaderboard(limit = 5): Promise<LeaderboardEntry[
       };
     })
     .sort((a, b) => b.balance - a.balance || b.handsWon - a.handsWon)
+    .slice(0, limit);
+}
+
+export async function fetchFactoryLeaderboard(limit = 5): Promise<FactoryLeaderboardEntry[]> {
+  const scan = await ddb.send(
+    new ScanCommand({
+      TableName: getWalletTableName(),
+      ProjectionExpression: '#n, factory',
+      ExpressionAttributeNames: { '#n': 'name' },
+    }),
+  );
+
+  return (scan.Items ?? [])
+    .filter((item) => item.factory && typeof item.factory === 'object')
+    .map((item) => {
+      const fullName = String(item.name || 'Plant Manager').trim();
+      const parts = fullName.split(/\s+/);
+      const displayName = parts.length > 1 ? `${parts[0]} ${parts[1][0]}.` : parts[0];
+      const f = item.factory as Partial<FactoryState>;
+      const totalRevenue = Number(f.totalRevenue ?? 0);
+      const totalExpenses = Number(f.totalExpenses ?? 0);
+      return {
+        displayName,
+        netProfit: totalRevenue - totalExpenses,
+        contractsCompleted: Number(f.contractsCompleted ?? 0),
+        day: Number(f.day ?? 1),
+        crewCount: Array.isArray(f.employees) ? f.employees.length : 1,
+      };
+    })
+    .sort((a, b) => b.netProfit - a.netProfit || b.contractsCompleted - a.contractsCompleted)
     .slice(0, limit);
 }

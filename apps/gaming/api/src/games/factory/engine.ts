@@ -5,6 +5,8 @@ import type {
   EmployeeRoleSpec,
   FactoryEvent,
   FactoryState,
+  MarketEvent,
+  MarketEventId,
   MaterialId,
   MaterialSpec,
   QualityTier,
@@ -147,6 +149,79 @@ export const SHOP_UPGRADE_LIST: ShopUpgradeSpec[] = [
   SHOP_UPGRADES.edi_automation,
 ];
 
+export const MARKET_EVENTS: Record<MarketEventId, MarketEvent> = {
+  steady_market: {
+    id: 'steady_market',
+    title: 'Steady Market Operations',
+    severity: 'info',
+    description: 'Standard vendor lead times, material pricing, and retail payouts across all channels today.',
+  },
+  port_congestion: {
+    id: 'port_congestion',
+    title: 'Port Congestion Alert',
+    severity: 'warning',
+    description: 'Container backlog at Pacific ports: Vietnamese Plywood orders take +2 extra days (5d lead) today.',
+    importLeadTimeDelta: 2,
+  },
+  domestic_lumber_sale: {
+    id: 'domestic_lumber_sale',
+    title: 'Domestic Mill Surplus (-20%)',
+    severity: 'opportunity',
+    description:
+      'Domestic suppliers dropped spot rates: American Particle Board and American Plywood are 20% off today!',
+    domesticDiscountPct: 20,
+  },
+  bigbox_rush_bonus: {
+    id: 'bigbox_rush_bonus',
+    title: 'Big-Box Peak Season (+20%)',
+    severity: 'opportunity',
+    description: 'Promotional endcap push: all Big-Box Retail shipments earn +20% bonus revenue today!',
+    bigboxBonusPct: 20,
+  },
+  luxury_showroom_boom: {
+    id: 'luxury_showroom_boom',
+    title: 'Custom Showroom Surge (+25%)',
+    severity: 'opportunity',
+    description: 'High-end kitchen remodel spike: Coastal Custom Showroom shipments earn +25% bonus payout today!',
+    luxuryBonusPct: 25,
+  },
+};
+
+export function rollDailyMarketEvent(): MarketEvent {
+  // 40% steady market, 15% each for the 4 active market events
+  const roll = randomInt(0, 100);
+  if (roll < 40) return MARKET_EVENTS.steady_market;
+  if (roll < 55) return MARKET_EVENTS.port_congestion;
+  if (roll < 70) return MARKET_EVENTS.domestic_lumber_sale;
+  if (roll < 85) return MARKET_EVENTS.bigbox_rush_bonus;
+  return MARKET_EVENTS.luxury_showroom_boom;
+}
+
+export function getEffectiveMaterialTerms(
+  factory: FactoryState,
+  materialId: MaterialId,
+): { unitCost: number; leadTimeDays: number; discountPct: number; leadTimeDelta: number } {
+  const spec = MATERIALS[materialId];
+  const evt = factory.activeMarketEvent ?? MARKET_EVENTS.steady_market;
+
+  let discountPct = 0;
+  if (
+    evt.domesticDiscountPct &&
+    (materialId === 'american_particle_board' || materialId === 'american_plywood')
+  ) {
+    discountPct = evt.domesticDiscountPct;
+  }
+
+  let leadTimeDelta = 0;
+  if (evt.importLeadTimeDelta && materialId === 'vietnamese_plywood') {
+    leadTimeDelta = evt.importLeadTimeDelta;
+  }
+
+  const unitCost = Math.round(spec.unitCost * (1 - discountPct / 100));
+  const leadTimeDays = spec.leadTimeDays + leadTimeDelta;
+  return { unitCost, leadTimeDays, discountPct, leadTimeDelta };
+}
+
 export const BASE_DAILY_CAPACITY = 0;
 export const BASE_DAILY_OVERHEAD = 25; // Building lease (credits/day)
 export const MAX_ACTIVE_CONTRACTS = 3;
@@ -239,6 +314,7 @@ export function normalizeFactoryState(raw: Partial<FactoryState>): FactoryState 
     ...raw,
     employees: hasEmployeesArray ? raw.employees! : base.employees,
     upgrades: Array.isArray(raw.upgrades) ? raw.upgrades : [],
+    activeMarketEvent: raw.activeMarketEvent ?? MARKET_EVENTS.steady_market,
     yieldProgress: typeof raw.yieldProgress === 'number' ? raw.yieldProgress : 0,
     totalPayrollPaid: typeof raw.totalPayrollPaid === 'number' ? raw.totalPayrollPaid : 0,
     dailyOverhead: typeof raw.dailyOverhead === 'number' ? raw.dailyOverhead : BASE_DAILY_OVERHEAD,
@@ -264,6 +340,14 @@ export function computeShipmentPayout(
     (contract.channelType === 'bigbox' || contract.channelType === 'luxury')
   ) {
     bonusPct += SHOP_UPGRADES.edi_automation.revenueBonusPct;
+  }
+
+  const evt = factory.activeMarketEvent ?? MARKET_EVENTS.steady_market;
+  if (evt.bigboxBonusPct && contract.channelType === 'bigbox') {
+    bonusPct += evt.bigboxBonusPct;
+  }
+  if (evt.luxuryBonusPct && contract.channelType === 'luxury') {
+    bonusPct += evt.luxuryBonusPct;
   }
 
   const finalPayout = Math.round(contract.totalPayout * (1 + bonusPct / 100));
@@ -374,6 +458,7 @@ export function createInitialFactoryState(): FactoryState {
     activeContracts: [],
     employees: [starterApprentice],
     upgrades: [],
+    activeMarketEvent: MARKET_EVENTS.steady_market,
     yieldProgress: 0,
     contractsCompleted: 0,
     chargebacksCount: 0,
@@ -431,7 +516,11 @@ export function applyFactoryAction(
       return { ok: false, statusCode: 400, error: 'Order quantity must be between 1 and 50 sheets.' };
     }
 
-    const totalCost = spec.unitCost * qty;
+    const { unitCost, leadTimeDays, discountPct, leadTimeDelta } = getEffectiveMaterialTerms(
+      factory,
+      spec.id,
+    );
+    const totalCost = unitCost * qty;
     if (currentBalance < totalCost) {
       return {
         ok: false,
@@ -440,7 +529,7 @@ export function applyFactoryAction(
       };
     }
 
-    const arrivesOnDay = factory.day + spec.leadTimeDays;
+    const arrivesOnDay = factory.day + leadTimeDays;
     const poId = `PO-${factory.day}${randomInt(100, 1000)}`;
     factory.openPOs.push({
       poId,
@@ -452,9 +541,16 @@ export function applyFactoryAction(
     });
     factory.totalExpenses += totalCost;
 
+    const marketNote =
+      discountPct > 0
+        ? ` (${discountPct}% domestic mill discount!)`
+        : leadTimeDelta > 0
+          ? ` (+${leadTimeDelta}d port delay)`
+          : '';
+
     pushFactoryEvent(factory, {
       type: 'PO_CREATED',
-      summary: `${poId}: Ordered ${qty}× ${spec.name} from ${spec.vendor} (arrives Day ${arrivesOnDay}).`,
+      summary: `${poId}: Ordered ${qty}× ${spec.name} from ${spec.vendor} (arrives Day ${arrivesOnDay})${marketNote}.`,
       deltaCredits: -totalCost,
     });
 
@@ -462,7 +558,7 @@ export function applyFactoryAction(
       ok: true,
       factory,
       newBalance: currentBalance - totalCost,
-      notice: `${poId} placed — arrives on Day ${arrivesOnDay}.`,
+      notice: `${poId} placed — arrives on Day ${arrivesOnDay}${marketNote}.`,
     };
   }
 
@@ -792,6 +888,16 @@ export function applyFactoryAction(
     }
     factory.activeContracts = remainingContracts;
     factory.availableContracts = generateContractBoard(factory.day, factory.dailyCapacity);
+
+    const nextMarket = rollDailyMarketEvent();
+    factory.activeMarketEvent = nextMarket;
+    if (nextMarket.id !== 'steady_market') {
+      pushFactoryEvent(factory, {
+        type: 'MARKET_EVENT',
+        summary: `${nextMarket.title}: ${nextMarket.description}`,
+      });
+      notes.push(nextMarket.title);
+    }
 
     const payrollPart = factory.dailyPayroll > 0 ? ` + payroll -${payrollPaid} cr` : '';
     pushFactoryEvent(factory, {

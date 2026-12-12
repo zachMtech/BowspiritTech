@@ -1,6 +1,6 @@
 # BowspiritTech — Project Roadmap
 
-A broad-strokes, phased plan designed to **ship something live early** while progressively building real-world AWS, ERP/event-driven, and FinTech skills within a **<$30/month** budget.
+A phased plan designed to **ship live early** while progressively building real-world AWS, ERP/WMS/manufacturing, and full-stack cloud engineering skills within a **<$25/month** budget (actual spend to date: **$0.00/mo** inside AWS Free Tier).
 
 ---
 
@@ -8,100 +8,50 @@ A broad-strokes, phased plan designed to **ship something live early** while pro
 
 | Layer | Choice | Why |
 | :--- | :--- | :--- |
-| **Frontend** | React + Vite + TypeScript | Fast, familiar, clean static deploy to S3 + CloudFront |
-| **Backend** | Node.js + TypeScript | Shared types with frontend; great AWS Lambda & container support |
-| **Infrastructure as Code** | AWS CDK (TypeScript) | Define all AWS resources in TypeScript—type-safe and interview-ready |
-| **CI/CD** | GitHub Actions + AWS OIDC | Industry-standard keyless deployments (no static AWS keys in GitHub) |
-| **Databases** | DynamoDB + RDS PostgreSQL | Learn both NoSQL (events/leaderboard) and ACID SQL (FinTech ledger) |
+| **Frontend** | React 19 + Vite 6 + TypeScript | Fast code-split SPA deployed to private S3 + CloudFront OAC |
+| **Backend** | AWS Lambda (Node.js 22, ARM64) + TypeScript | Shared `@bowspirit/shared` contracts with frontend; pay-per-use |
+| **Infrastructure as Code** | AWS CDK v2 (TypeScript) | Type-safe stacks (`Auth`, `Cert`, `Web`, `Cicd`, `Game`) + assertion tests |
+| **Testing** | Vitest + `aws-cdk-lib/assertions` | Pure game engine tests, geometry invariants, and CDK security checks |
+| **CI/CD** | GitHub Actions + AWS OIDC | Keyless deployments pinned to immutable GitHub repo IDs (zero static keys) |
+| **Data & Auth** | Cognito + DynamoDB + Private S3 + EventBridge + SNS | True server-gated content, sparse-GSI cron refills, email signup alerts |
 
 ---
 
-## Phased Build Plan
+## Phased Build Status
 
-### Phase 0 — Local Repo & Safe AWS Account Setup
-- [x] Initialize `BowspiritTech` monorepo structure
-- [x] Register custom domains via Cloudflare (`bowspirittech.com` primary, `bowspiritconsulting.com` redirect)
-- [x] Push initial commit to public GitHub repository (`zachMtech/BowspiritTech`)
-- [x] Install AWS CLI v2 locally (`aws-cli/2.43.7`)
-- [ ] Create AWS account with MFA + **AWS Budgets billing alerts** ($5 / $15 / $25)
-- [ ] Configure AWS CLI credentials + bootstrap AWS CDK
+### Phase 0 — Local Repo & Safe AWS Foundation ✅ Complete
+- [x] Initialize `BowspiritTech` TypeScript monorepo (`apps/web`, `apps/api`, `apps/gaming/*`, `packages/shared`, `infra`)
+- [x] Register custom domains via Cloudflare (`bowspirittech.com` primary, `bowspiritconsulting.com` 301 redirect)
+- [x] Configure AWS SSO (`bowspirit-admin`) + **$25/mo AWS Budget** alert guardrail + CDK bootstrap
 
-> See [AWS_GETTING_STARTED.md](./AWS_GETTING_STARTED.md) for the step-by-step checklist.
+### Phase 1 — Live Portfolio, Auth & Security Hardening ✅ Complete
+- [x] Multi-page portfolio (Home, Flagship Systems, Skills Matrix, Experience & Education, AWS Architecture, Insider Lab, Gaming Hub)
+- [x] Private S3 + CloudFront OAC + ACM TLS + `ResponseHeadersPolicy.SECURITY_HEADERS` (HSTS, nosniff, SAMEORIGIN)
+- [x] Amazon Cognito User Pool with 6-digit email verification, email-first smart routing, and Post-Confirmation Lambda → SNS signup alerts
+- [x] True server-gated personal bio & ADRs in encrypted Private S3 served only via Cognito JWT (`GET /insider/content`)
+- [x] API Gateway HTTP API rate throttling (`10 req/s`, burst `20`) & strict origin CORS allowlists
+- [x] Keyless GitHub Actions OIDC auto-deploy on push to `main` + Google Search Console sitemap indexing
+- [x] Vitest unit tests + CDK security assertions wired as required gates in both CI and CD workflows
 
----
+### Phase 2 — Interactive Manufacturing & Gaming Platform 🚧 Active (In Testing)
+- [x] Isolated `apps/gaming/api` & `apps/gaming/web` workspaces with config-driven `React.lazy()` game registry
+- [x] Shared DynamoDB player credit ledger + EventBridge 10-minute refill cron (`OutOfCreditsIndex` sparse GSI)
+- [x] **Bowspirit Blackjack** with server-side deck shuffle, guest trial balance carryover, and live Chip Leaders
+- [x] **Cabinet Factory (Part 1)** — Purchasing (American Particle Board, Vietnamese Plywood, American Plywood), lead times, shop floor builds, customer SLAs & chargebacks
+- [x] **Cabinet Factory (Part 2)** — Crew hiring & daily payroll, fixed 25 cr/day Building Lease, CapEx shop upgrades (2D Cut Optimizer yield recovery, Barcode WMS Scanners, Automated EDI 856/810), Reset Plant modal
+- [x] **Cabinet Factory (Part 3)** — Daily supply-chain market events (Port Congestion, Domestic Mill Surplus, Big-Box Peak Season, Custom Showroom Surge), ISA-101 semantic color hierarchy, and Top Cabinet Plants (Net P&L) leaderboard
+- [ ] Dedicated `gaming.bowspirittech.com` subdomain (ACM SAN + CloudFront alias + Cloudflare CNAME)
+- [ ] Additional casino / arcade games on the shared ledger (e.g., Roulette / Baccarat)
 
-### Phase 1 — Bio Site Live on AWS (Foundation)
-**Goal:** Get a polished personal site live on HTTPS with automated deploys on push to `main`.
-
-- **Frontend (`apps/web`):**
-  - Hero & Bio section
-  - Experience & Architecture Case Studies (ERP, Manufacturing, WMS — anonymized, impact-focused)
-  - Skills & Links (GitHub, LinkedIn, Resume)
-  - Navigation shell ready for upcoming Lab modules + an "Architecture" view
-- **AWS & DNS Infrastructure (`infra` + Cloudflare):**
-  - **S3** (private bucket) + **CloudFront** (CDN, HTTPS, Origin Access Control)
-  - **Amazon Cognito User Pool** (10,000 MAUs free forever — email verification + verified visitor directory for the Insider Portal)
-  - **ACM (`us-east-1`)** free SSL certificate validated via **Cloudflare DNS**
-  - **Cloudflare DNS** pointing `bowspirittech.com` / `www` to CloudFront + 301 Redirect Rule from `bowspiritconsulting.com` → `https://bowspirittech.com`
-  - **GitHub Actions** workflow using **IAM OIDC** to build and deploy automatically
-- **Target Cost:** ~$0–$2/mo
-
----
-
-### Phase 2 — Manufacturing & ERP Event-Driven Lab
-**Goal:** Showcase core strengths in ERP/WMS consulting and asynchronous systems engineering.
-
-- **Interactive Features:**
-  - Trigger simulated ERP events (Sales Order Created → Inventory Reserved → Work Order Released → Shipment Confirmed)
-  - Toggle "chaos" modes (transient failures, duplicate deliveries, poison messages) to demonstrate resilience
-  - Live event trace timeline + Dead-Letter Queue (DLQ) inspector & replay button
-- **AWS Services Learned:**
-  - **API Gateway + Lambda** (REST/HTTP API)
-  - **Amazon EventBridge** (event bus + routing rules)
-  - **Amazon SQS + DLQ** (decoupled worker queues + failure isolation)
-  - **DynamoDB** (event log & projection state)
-  - **CloudWatch** (structured JSON logging, correlation IDs, basic alarm)
-- **Interview Themes:** Outbox pattern, idempotent consumers, eventual consistency, ERP decoupling, observability.
-- **Target Cost:** ~$1–$3/mo (serverless pay-per-use)
-
----
-
-### Phase 3 — FinTech Ledger & Settlement Sandbox
-**Goal:** Build and demonstrate real FinTech backend rigor (correctness, auditability, concurrency).
-
-- **Interactive Features:**
-  - Interactive **double-entry ledger** (debits always equal credits; append-only immutable entries)
-  - Simulated payment lifecycle: Authorize/Hold → Capture → Settle → Refund
-  - Retry simulator proving **idempotency keys** prevent double charges
-  - Automated batch reconciliation job exporting settlement reports
-- **AWS Services Learned:**
-  - **VPC Networking** (public/private subnets, security groups)
-  - **RDS PostgreSQL** (ACID transactions, row locking, Prisma or Drizzle migrations)
-  - **SQS FIFO** (strict message ordering & deduplication)
-  - **AWS Secrets Manager** (database credentials without hardcoding)
-  - **EventBridge Scheduler + S3 Pre-signed URLs** (scheduled reconciliation report generation & secure download)
-- **Interview Themes:** Why relational ACID matters for money, immutable ledgers vs. mutable balances, race conditions, idempotency, reconciliation.
-- **Target Cost:** Free Tier for first 12 months (`db.t4g.micro`), ~$12–$15/mo thereafter.
-
----
-
-### Phase 4 — The Arcade & Fun / AI Experiments
-**Goal:** Show personality, frontend craft, and curiosity.
-
-- **Interactive Features:**
-  - **Custom-Skinned Flappy Bird** (HTML5 Canvas in React — e.g., warehouse/drone or custom Bowspirit theme)
-  - Global high-score leaderboard with lightweight server-side score verification
-  - *(Stretch)* **AI / Automation Lab** — e.g., an interactive "Ask my Architecture" assistant or agentic workflow demo (Amazon Bedrock or LLM API)
-- **AWS Services Learned:**
-  - **DynamoDB** (single-table design with GSI for leaderboards)
-  - Signed session tokens on Lambda (basic anti-cheat)
-  - *(Stretch)* **Amazon Bedrock** / serverless streaming responses
-- **Target Cost:** ~$0–$2/mo
+### Phase 3 — Observability, FinTech Ledger & Next Experiments 📋 Planned
+- [ ] **CloudWatch Observability Stack** — Operational dashboard + Lambda/API Gateway error alarms wired into SNS
+- [ ] **FinTech Double-Entry Ledger Sandbox** — Immutable debits/credits, idempotency keys, reconciliation reports
+- [ ] **AI / Automation Experiment** — Optional Amazon Bedrock architecture assistant or workflow demo
 
 ---
 
 ## Guiding Principles
-1. **Everything in code:** No mystery click-ops resources left undocumented—if it lives in AWS, define it in `infra/`.
-2. **Real security hygiene:** Least-privilege IAM roles, no committed secrets, OIDC over long-lived keys, billing alerts first.
-3. **Keep proprietary work separate:** Showcase patterns, architecture, and lessons learned without exposing any employer code or data.
-4. **Ship incrementally:** Every phase ends with a live, demo-ready URL.
+1. **Everything in code:** Every AWS resource is defined in `infra/` and verified by CDK unit assertions.
+2. **Real security hygiene:** Least-privilege IAM roles, zero committed secrets, private S3 for personal data, OIDC over static keys, billing alerts first.
+3. **Keep docs in sync:** Update `ArchitectureBlueprint.tsx`, `README.md`, and `docs/ROADMAP.md` alongside every architecture milestone.
+4. **Ship incrementally:** Every milestone ends with passing Vitest tests and a live, verified production deploy.
