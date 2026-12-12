@@ -1,21 +1,40 @@
+import { lazy, Suspense, useMemo } from 'react';
 import { ArrowRight, Briefcase, Cloud, Compass, Database, Factory, Layers, Lock, Sparkles, Unlock } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import type { GamingSession } from '@bowspirit/gaming-web';
 import { useAuth } from '../auth/AuthContext';
 import { AboutMeSection } from '../components/AboutMeSection';
-import { BlackjackTable } from '../components/BlackjackTable';
 import { Hero } from '../components/Hero';
+
+const LazyBlackjackTable = lazy(() =>
+  import('@bowspirit/gaming-web/blackjack').then((m) => ({ default: m.BlackjackTable })),
+);
+
+const GAME_API_URL = (import.meta.env.VITE_GAME_API_URL || '').replace(/\/+$/, '');
 
 interface HomePageProps {
   onOpenAuth: (step: 'email' | 'signup' | 'signin') => void;
 }
 
 export function HomePage({ onOpenAuth }: HomePageProps) {
-  const { user } = useAuth();
+  const { user, getIdToken } = useAuth();
+
+  const gamingSession: GamingSession = useMemo(
+    () => ({
+      user: user ? { email: user.email, name: user.name } : null,
+      apiBaseUrl: GAME_API_URL,
+      getIdToken,
+      onOpenAuth,
+    }),
+    [user, getIdToken, onOpenAuth],
+  );
 
   return (
     <>
       <Hero />
-      <BlackjackTable onOpenAuth={onOpenAuth} />
+      <Suspense fallback={null}>
+        <LazyBlackjackTable session={gamingSession} standaloneSection />
+      </Suspense>
       <AboutMeSection onOpenAuth={onOpenAuth} />
 
       <section className="section" style={{ paddingTop: 24 }}>

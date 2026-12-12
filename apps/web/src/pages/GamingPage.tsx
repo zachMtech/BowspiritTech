@@ -1,69 +1,43 @@
-import { useState } from 'react';
-import { Factory, Gamepad2, Sparkles } from 'lucide-react';
-import { BlackjackTable } from '../components/BlackjackTable';
-import { CabinetFactoryGame } from '../components/CabinetFactoryGame';
+import { lazy, Suspense, useMemo } from 'react';
+import type { GamingSession } from '@bowspirit/gaming-web';
+import { useAuth } from '../auth/AuthContext';
+
+const LazyGamingHub = lazy(() =>
+  import('@bowspirit/gaming-web').then((m) => ({ default: m.GamingHub })),
+);
 
 interface GamingPageProps {
   onOpenAuth: (step: 'email' | 'signup' | 'signin') => void;
 }
 
-type ActiveGame = 'factory' | 'blackjack';
+const GAME_API_URL = (import.meta.env.VITE_GAME_API_URL || '').replace(/\/+$/, '');
 
 export function GamingPage({ onOpenAuth }: GamingPageProps) {
-  const [activeGame, setActiveGame] = useState<ActiveGame>('factory');
+  const { user, getIdToken } = useAuth();
+
+  const session: GamingSession = useMemo(
+    () => ({
+      user: user ? { email: user.email, name: user.name } : null,
+      apiBaseUrl: GAME_API_URL,
+      getIdToken,
+      onOpenAuth,
+    }),
+    [user, getIdToken, onOpenAuth],
+  );
 
   return (
-    <section className="section" style={{ paddingTop: 42 }}>
-      <div className="container">
-        <div className="section-header" style={{ marginBottom: 24 }}>
-          <span className="eyebrow mono">
-            <Gamepad2 size={15} />
-            Bowspirit Gaming Hub · Shared AWS Bankroll
-          </span>
-          <h1 className="section-title" style={{ fontSize: 'clamp(1.9rem, 3.2vw, 2.5rem)' }}>
-            Play on the Same Live AWS Ledger
-          </h1>
-          <p className="section-subtitle">
-            Both games share one persisted <strong>DynamoDB credit balance</strong> protected by Cognito JWT auth—win
-            credits at the Blackjack table, invest them into your Cabinet Factory, or gamble your factory profits right
-            back. Bust to zero and an EventBridge cron refills you to 1,000 credits every 10 minutes.
-          </p>
-        </div>
-
-        <div className="filter-bar" role="tablist" aria-label="Select a game">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeGame === 'factory'}
-            className={`filter-pill mono ${activeGame === 'factory' ? 'active' : ''}`}
-            onClick={() => setActiveGame('factory')}
-          >
-            <Factory size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-            Cabinet Factory (ERP / Supply Chain)
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeGame === 'blackjack'}
-            className={`filter-pill mono ${activeGame === 'blackjack' ? 'active' : ''}`}
-            onClick={() => setActiveGame('blackjack')}
-          >
-            <Sparkles size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-            Bowspirit Blackjack
-          </button>
-        </div>
-
-        {activeGame === 'factory' ? (
-          <CabinetFactoryGame
-            onOpenAuth={onOpenAuth}
-            onSwitchToBlackjack={() => setActiveGame('blackjack')}
-          />
-        ) : (
-          <div style={{ margin: '-12px -24px' }}>
-            <BlackjackTable onOpenAuth={onOpenAuth} />
+    <Suspense
+      fallback={
+        <section className="section">
+          <div className="container">
+            <div className="card mono" style={{ color: 'var(--text-muted)' }}>
+              Loading Bowspirit Gaming Hub…
+            </div>
           </div>
-        )}
-      </div>
-    </section>
+        </section>
+      }
+    >
+      <LazyGamingHub session={session} />
+    </Suspense>
   );
 }

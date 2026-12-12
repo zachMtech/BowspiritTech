@@ -1,24 +1,23 @@
-import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
-import { STARTING_CREDITS } from './engine.js';
+import { QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { STARTING_CREDITS } from '@bowspirit/shared/gaming';
+import { ddb, getWalletTableName } from '../shared/wallet.js';
 
-const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
-const TABLE_NAME = process.env.TABLE_NAME || '';
 const GSI_NAME = process.env.OUT_OF_CREDITS_INDEX || 'OutOfCreditsIndex';
 
 /**
  * Scheduled EventBridge cron Lambda (runs every 10 minutes).
- * Queries the sparse DynamoDB GSI for players whose balance hit 0
+ * Queries the sparse DynamoDB GSI for players whose shared balance hit 0
  * and refills them back to STARTING_CREDITS (1,000) without scanning the table.
  */
 export const handler = async (): Promise<{ refilledCount: number }> => {
-  if (!TABLE_NAME) {
+  const tableName = getWalletTableName();
+  if (!tableName) {
     throw new Error('TABLE_NAME not configured');
   }
 
   const queryRes = await ddb.send(
     new QueryCommand({
-      TableName: TABLE_NAME,
+      TableName: tableName,
       IndexName: GSI_NAME,
       KeyConditionExpression: 'outOfCredits = :ooc',
       ExpressionAttributeValues: { ':ooc': 'YES' },
@@ -34,7 +33,7 @@ export const handler = async (): Promise<{ refilledCount: number }> => {
     try {
       await ddb.send(
         new UpdateCommand({
-          TableName: TABLE_NAME,
+          TableName: tableName,
           Key: { userId },
           ConditionExpression: 'balance <= :zero AND attribute_not_exists(activeHand)',
           UpdateExpression: 'SET balance = :credits, lastRefillAt = :now REMOVE outOfCredits',
@@ -47,7 +46,6 @@ export const handler = async (): Promise<{ refilledCount: number }> => {
       );
       refilledCount += 1;
     } catch (err) {
-      // Skip if player's state changed concurrently
       if (!(err && typeof err === 'object' && 'name' in err && err.name === 'ConditionalCheckFailedException')) {
         console.error(`Failed to refill user ${userId}:`, err);
       }
@@ -56,7 +54,7 @@ export const handler = async (): Promise<{ refilledCount: number }> => {
 
   console.log(
     JSON.stringify({
-      event: 'BLACKJACK_CRON_REFILL_RUN',
+      event: 'GAMING_WALLET_CRON_REFILL_RUN',
       checkedCount: brokePlayers.length,
       refilledCount,
       refillAmount: STARTING_CREDITS,

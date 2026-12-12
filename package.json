@@ -5,6 +5,7 @@
   "description": "BowspiritTech — Personal engineering portfolio and interactive AWS systems lab",
   "workspaces": [
     "apps/*",
+    "apps/gaming/*",
     "packages/*",
     "infra"
   ],

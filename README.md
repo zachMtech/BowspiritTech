@@ -17,11 +17,14 @@ Start with a fast, clean **developer bio & experience hub**, then expand into li
 ```text
 BowspiritTech/
 ├── apps/
-│   ├── web/          # React + Vite + TypeScript frontend
-│   └── api/          # Node.js + TypeScript backend services & event workers
+│   ├── web/              # Static portfolio & Insider Lab frontend (React + Vite + TS)
+│   ├── api/              # Portfolio APIs (Cognito triggers, email check, private S3 content)
+│   └── gaming/           # Dedicated self-contained Gaming Platform (shared DynamoDB wallet)
+│       ├── api/          # @bowspirit/gaming-api — Shared wallet ledger, cron, Blackjack, Cabinet Factory
+│       └── web/          # @bowspirit/gaming-web — Lazy-loaded game registry & UI modules
 ├── packages/
-│   └── shared/       # Shared TypeScript types, event schemas, and utilities
-├── infra/            # AWS CDK (TypeScript) Infrastructure as Code
+│   └── shared/           # @bowspirit/shared — End-to-end TypeScript contracts
+├── infra/                # AWS CDK (TypeScript) Infrastructure as Code
 └── docs/
     ├── ROADMAP.md              # Phased project plan & architecture overview
     └── AWS_GETTING_STARTED.md  # Safe Day-1 AWS account & billing guardrail setup

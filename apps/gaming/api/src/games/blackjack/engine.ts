@@ -1,45 +1,6 @@
 import { randomInt } from 'node:crypto';
+import type { ActiveHand, Card, HandOutcome, HandView, Rank, Suit } from '@bowspirit/shared/gaming';
 
-export type Suit = 'S' | 'H' | 'D' | 'C';
-export type Rank = 'A' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '10' | 'J' | 'Q' | 'K';
-
-export interface Card {
-  rank: Rank;
-  suit: Suit;
-}
-
-export type HandOutcome =
-  | 'playing'
-  | 'blackjack'
-  | 'player_win'
-  | 'dealer_win'
-  | 'push'
-  | 'player_bust'
-  | 'dealer_bust';
-
-export interface ActiveHand {
-  bet: number;
-  deck: Card[];
-  playerCards: Card[];
-  dealerCards: Card[];
-  doubled: boolean;
-}
-
-export interface HandView {
-  bet: number;
-  playerCards: Card[];
-  playerTotal: number;
-  playerSoft: boolean;
-  dealerCards: (Card | { hidden: true })[];
-  dealerTotal: number;
-  status: HandOutcome;
-  payout: number;
-  netChange: number;
-  canDouble: boolean;
-  message: string;
-}
-
-export const STARTING_CREDITS = 1000;
 export const MIN_BET = 25;
 export const MAX_BET = 500;
 
@@ -53,7 +14,6 @@ export function createShuffledDeck(): Card[] {
       deck.push({ rank, suit });
     }
   }
-  // Fisher-Yates shuffle using crypto.randomInt
   for (let i = deck.length - 1; i > 0; i--) {
     const j = randomInt(i + 1);
     const tmp = deck[i];
@@ -83,8 +43,7 @@ export function evaluateCards(cards: Card[]): { total: number; soft: boolean; is
     aces -= 1;
   }
 
-  const isBlackjack = cards.length === 2 && total === 21;
-  return { total, soft: aces > 0, isBlackjack };
+  return { total, soft: aces > 0, isBlackjack: cards.length === 2 && total === 21 };
 }
 
 export function resolveDealerAndPayout(hand: ActiveHand): {
@@ -116,7 +75,7 @@ export function resolveDealerAndPayout(hand: ActiveHand): {
         finalDealerCards: dealerCards,
       };
     }
-    const payout = Math.floor(hand.bet * 2.5); // 3:2 payout (bet + 1.5x)
+    const payout = Math.floor(hand.bet * 2.5);
     return {
       outcome: 'blackjack',
       payout,
@@ -134,7 +93,6 @@ export function resolveDealerAndPayout(hand: ActiveHand): {
     };
   }
 
-  // Dealer stands on all 17s
   let dealerEval = initialDealerEval;
   while (dealerEval.total < 17 && deck.length > 0) {
     dealerCards.push(deck.pop()!);

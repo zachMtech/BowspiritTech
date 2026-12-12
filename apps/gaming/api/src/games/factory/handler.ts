@@ -1,7 +1,19 @@
-import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import type {
+  FactoryApiResponse,
+  FactoryState,
+  MaterialId,
+  QualityTier,
+} from '@bowspirit/shared/gaming';
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyResultV2 } from 'aws-lambda';
-import { STARTING_CREDITS } from '../blackjack/engine.js';
+import { getJwtIdentity, getRouteKey, jsonResponse } from '../../shared/http.js';
+import {
+  ddb,
+  getOrCreateWallet,
+  getWalletTableName,
+  settleWalletDelta,
+  type SharedWalletRecord,
+} from '../../shared/wallet.js';
 import {
   createInitialFactoryState,
   generateContractBoard,
@@ -10,129 +22,13 @@ import {
   MAX_ACTIVE_CONTRACTS,
   pushFactoryEvent,
   tierToKey,
-  type FactoryState,
-  type MaterialId,
-  type QualityTier,
 } from './engine.js';
 
-const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
-const TABLE_NAME = process.env.TABLE_NAME || '';
-
-interface SharedPlayerRecord {
-  userId: string;
-  email: string;
-  name: string;
-  balance: number;
-  handsPlayed: number;
-  handsWon: number;
-  peakBalance: number;
-  factory?: FactoryState;
-  outOfCredits?: 'YES';
-  lastPlayedAt: string;
-  lastRefillAt?: string;
-}
-
-function json(statusCode: number, body: unknown): APIGatewayProxyResultV2 {
-  return {
-    statusCode,
-    headers: {
-      'content-type': 'application/json',
-      'cache-control': 'no-store',
-    },
-    body: JSON.stringify(body),
-  };
-}
-
-function getIdentity(event: APIGatewayProxyEventV2WithJWTAuthorizer) {
-  const claims = event.requestContext.authorizer?.jwt?.claims ?? {};
-  const userId = String(claims.sub || '');
-  const email = String(claims.email || '');
-  const name = String(claims.name || email.split('@')[0] || 'Operator');
-  return { userId, email, name };
-}
-
-async function getOrCreateSharedPlayer(
-  userId: string,
-  email: string,
-  name: string,
-): Promise<{ record: SharedPlayerRecord; factory: FactoryState }> {
-  const existing = await ddb.send(new GetCommand({ TableName: TABLE_NAME, Key: { userId } }));
-
-  if (existing.Item) {
-    const rec = existing.Item as SharedPlayerRecord;
-    if (rec.factory) {
-      return { record: rec, factory: rec.factory };
-    }
-    const freshFactory = createInitialFactoryState();
-    await ddb.send(
-      new UpdateCommand({
-        TableName: TABLE_NAME,
-        Key: { userId },
-        UpdateExpression: 'SET factory = :f',
-        ExpressionAttributeValues: { ':f': freshFactory },
-      }),
-    );
-    return { record: { ...rec, factory: freshFactory }, factory: freshFactory };
-  }
-
-  const now = new Date().toISOString();
-  const freshFactory = createInitialFactoryState();
-  const fresh: SharedPlayerRecord = {
-    userId,
-    email,
-    name,
-    balance: STARTING_CREDITS,
-    handsPlayed: 0,
-    handsWon: 0,
-    peakBalance: STARTING_CREDITS,
-    factory: freshFactory,
-    lastPlayedAt: now,
-  };
-
-  await ddb.send(
-    new PutCommand({
-      TableName: TABLE_NAME,
-      Item: fresh,
-    }),
-  );
-
-  return { record: fresh, factory: freshFactory };
-}
-
-async function persistPlayerAndFactory(
-  record: SharedPlayerRecord,
-  newBalance: number,
+function formatResponse(
+  record: SharedWalletRecord,
   factory: FactoryState,
-): Promise<SharedPlayerRecord> {
-  const safeBalance = Math.max(0, Math.floor(newBalance));
-  const peakBalance = Math.max(record.peakBalance ?? STARTING_CREDITS, safeBalance);
-  const now = new Date().toISOString();
-  const isBroke = safeBalance <= 0;
-
-  await ddb.send(
-    new UpdateCommand({
-      TableName: TABLE_NAME,
-      Key: { userId: record.userId },
-      UpdateExpression: isBroke
-        ? 'SET balance = :b, peakBalance = :pb, factory = :f, lastPlayedAt = :now, outOfCredits = :ooc'
-        : 'SET balance = :b, peakBalance = :pb, factory = :f, lastPlayedAt = :now REMOVE outOfCredits',
-      ExpressionAttributeValues: isBroke
-        ? { ':b': safeBalance, ':pb': peakBalance, ':f': factory, ':now': now, ':ooc': 'YES' }
-        : { ':b': safeBalance, ':pb': peakBalance, ':f': factory, ':now': now },
-    }),
-  );
-
-  return {
-    ...record,
-    balance: safeBalance,
-    peakBalance,
-    factory,
-    lastPlayedAt: now,
-    outOfCredits: isBroke ? 'YES' : undefined,
-  };
-}
-
-function formatResponse(record: SharedPlayerRecord, factory: FactoryState, notice?: string) {
+  notice?: string,
+): FactoryApiResponse {
   return {
     balance: record.balance,
     peakBalance: record.peakBalance,
@@ -147,22 +43,36 @@ function formatResponse(record: SharedPlayerRecord, factory: FactoryState, notic
 export const handler = async (
   event: APIGatewayProxyEventV2WithJWTAuthorizer,
 ): Promise<APIGatewayProxyResultV2> => {
-  if (!TABLE_NAME) {
-    return json(500, { error: 'TABLE_NAME not configured' });
+  const tableName = getWalletTableName();
+  if (!tableName) {
+    return jsonResponse(500, { error: 'TABLE_NAME not configured' });
   }
 
-  const { userId, email, name } = getIdentity(event);
-  if (!userId) {
-    return json(401, { error: 'Unauthorized' });
+  const identity = getJwtIdentity(event);
+  if (!identity.userId) {
+    return jsonResponse(401, { error: 'Unauthorized' });
   }
 
-  const routeKey = event.routeKey || `${event.requestContext.http.method} ${event.rawPath}`;
+  const routeKey = getRouteKey(event);
 
   try {
-    const { record, factory } = await getOrCreateSharedPlayer(userId, email, name);
+    const wallet = await getOrCreateWallet(identity);
+    let factory = wallet.factory;
+
+    if (!factory) {
+      factory = createInitialFactoryState();
+      await ddb.send(
+        new UpdateCommand({
+          TableName: tableName,
+          Key: { userId: identity.userId },
+          UpdateExpression: 'SET factory = :f',
+          ExpressionAttributeValues: { ':f': factory },
+        }),
+      );
+    }
 
     if (routeKey === 'GET /factory/state') {
-      return json(200, formatResponse(record, factory));
+      return jsonResponse(200, formatResponse(wallet, factory));
     }
 
     if (routeKey === 'POST /factory/action') {
@@ -178,29 +88,24 @@ export const handler = async (
 
       const action = body.action;
 
-      // 1. Order raw materials from vendor (creates in-transit PO)
       if (action === 'order_material') {
-        const materialId = body.materialId;
-        const spec = materialId ? MATERIALS[materialId] : undefined;
+        const spec = body.materialId ? MATERIALS[body.materialId] : undefined;
         const qty = Math.floor(Number(body.quantity ?? 0));
 
-        if (!spec) {
-          return json(400, { error: 'Unknown material selected.' });
-        }
+        if (!spec) return jsonResponse(400, { error: 'Unknown material selected.' });
         if (!Number.isFinite(qty) || qty < 1 || qty > 25) {
-          return json(400, { error: 'Order quantity must be between 1 and 25 sheets.' });
+          return jsonResponse(400, { error: 'Order quantity must be between 1 and 25 sheets.' });
         }
 
         const totalCost = spec.unitCost * qty;
-        if (record.balance < totalCost) {
-          return json(400, {
-            error: `Insufficient credits. Need ${totalCost.toLocaleString()} credits (balance: ${record.balance.toLocaleString()}).`,
+        if (wallet.balance < totalCost) {
+          return jsonResponse(400, {
+            error: `Insufficient credits. Need ${totalCost.toLocaleString()} credits (balance: ${wallet.balance.toLocaleString()}).`,
           });
         }
 
         const arrivesOnDay = factory.day + spec.leadTimeDays;
         const poId = `PO-${factory.day}${Math.floor(100 + Math.random() * 900)}`;
-
         factory.openPOs.push({
           poId,
           materialId: spec.id,
@@ -217,26 +122,22 @@ export const handler = async (
           deltaCredits: -totalCost,
         });
 
-        const updated = await persistPlayerAndFactory(record, record.balance - totalCost, factory);
-        return json(200, formatResponse(updated, factory, `${poId} placed — arrives on Day ${arrivesOnDay}.`));
+        const updated = await settleWalletDelta(wallet, wallet.balance - totalCost, { factory });
+        return jsonResponse(200, formatResponse(updated, factory, `${poId} placed — arrives on Day ${arrivesOnDay}.`));
       }
 
-      // 2. Build cabinets from raw material on hand (1 sheet = 1 cabinet, limited by daily capacity)
       if (action === 'build_cabinets') {
-        const materialId = body.materialId;
-        const spec = materialId ? MATERIALS[materialId] : undefined;
+        const spec = body.materialId ? MATERIALS[body.materialId] : undefined;
         const qty = Math.floor(Number(body.quantity ?? 0));
 
-        if (!spec) {
-          return json(400, { error: 'Unknown material selected.' });
-        }
+        if (!spec) return jsonResponse(400, { error: 'Unknown material selected.' });
         if (!Number.isFinite(qty) || qty < 1) {
-          return json(400, { error: 'Build quantity must be at least 1 cabinet.' });
+          return jsonResponse(400, { error: 'Build quantity must be at least 1 cabinet.' });
         }
 
         const remainingCapacity = factory.dailyCapacity - factory.builtToday;
         if (qty > remainingCapacity) {
-          return json(400, {
+          return jsonResponse(400, {
             error:
               remainingCapacity <= 0
                 ? 'Shop capacity reached for today. Click End Day / Next Shift to reset capacity.'
@@ -246,7 +147,7 @@ export const handler = async (
 
         const onHand = factory.rawInventory[spec.id] ?? 0;
         if (qty > onHand) {
-          return json(400, {
+          return jsonResponse(400, {
             error: `Not enough ${spec.name} on hand (${onHand} sheet(s) available).`,
           });
         }
@@ -261,26 +162,22 @@ export const handler = async (
           summary: `Built ${qty}× Tier ${spec.tier} cabinet(s) from ${spec.name}.`,
         });
 
-        const updated = await persistPlayerAndFactory(record, record.balance, factory);
-        return json(
+        const updated = await settleWalletDelta(wallet, wallet.balance, { factory });
+        return jsonResponse(
           200,
           formatResponse(updated, factory, `Built ${qty}× Tier ${spec.tier} cabinet(s) on the floor.`),
         );
       }
 
-      // 3. Accept a customer contract from the Order Board
       if (action === 'accept_contract') {
-        const contractId = body.contractId;
         if (factory.activeContracts.length >= MAX_ACTIVE_CONTRACTS) {
-          return json(400, {
+          return jsonResponse(400, {
             error: `You can only hold ${MAX_ACTIVE_CONTRACTS} active customer contracts at once.`,
           });
         }
 
-        const idx = factory.availableContracts.findIndex((c) => c.contractId === contractId);
-        if (idx === -1) {
-          return json(404, { error: 'Contract is no longer available on the board.' });
-        }
+        const idx = factory.availableContracts.findIndex((c) => c.contractId === body.contractId);
+        if (idx === -1) return jsonResponse(404, { error: 'Contract is no longer available on the board.' });
 
         const [picked] = factory.availableContracts.splice(idx, 1);
         picked.acceptedOnDay = factory.day;
@@ -292,20 +189,16 @@ export const handler = async (
           summary: `Accepted ${picked.contractId} (${picked.customerName}): ${picked.quantity}× Tier ${picked.minTier}+ due Day ${picked.dueOnDay}.`,
         });
 
-        const updated = await persistPlayerAndFactory(record, record.balance, factory);
-        return json(
+        const updated = await settleWalletDelta(wallet, wallet.balance, { factory });
+        return jsonResponse(
           200,
           formatResponse(updated, factory, `Accepted ${picked.contractId} — ship by Day ${picked.dueOnDay}.`),
         );
       }
 
-      // 4. Ship / fulfill an active customer contract
       if (action === 'ship_contract') {
-        const contractId = body.contractId;
-        const idx = factory.activeContracts.findIndex((c) => c.contractId === contractId);
-        if (idx === -1) {
-          return json(404, { error: 'Active contract not found.' });
-        }
+        const idx = factory.activeContracts.findIndex((c) => c.contractId === body.contractId);
+        if (idx === -1) return jsonResponse(404, { error: 'Active contract not found.' });
 
         const contract = factory.activeContracts[idx];
         const chosenTier: QualityTier =
@@ -314,7 +207,7 @@ export const handler = async (
             : contract.minTier;
 
         if (chosenTier < contract.minTier) {
-          return json(400, {
+          return jsonResponse(400, {
             error: `${contract.customerName} requires Tier ${contract.minTier}+ quality cabinets.`,
           });
         }
@@ -322,7 +215,7 @@ export const handler = async (
         const tKey = tierToKey(chosenTier);
         const availableFinished = factory.finishedInventory[tKey] ?? 0;
         if (availableFinished < contract.quantity) {
-          return json(400, {
+          return jsonResponse(400, {
             error: `Need ${contract.quantity}× Tier ${chosenTier} finished cabinets to ship (${availableFinished} ready).`,
           });
         }
@@ -338,12 +231,8 @@ export const handler = async (
           deltaCredits: contract.totalPayout,
         });
 
-        const updated = await persistPlayerAndFactory(
-          record,
-          record.balance + contract.totalPayout,
-          factory,
-        );
-        return json(
+        const updated = await settleWalletDelta(wallet, wallet.balance + contract.totalPayout, { factory });
+        return jsonResponse(
           200,
           formatResponse(
             updated,
@@ -353,15 +242,13 @@ export const handler = async (
         );
       }
 
-      // 5. End Day / Advance Shift (receives arriving POs, applies overhead & overdue chargebacks, refreshes board)
       if (action === 'next_day') {
         factory.day += 1;
         factory.builtToday = 0;
 
-        let newBalance = record.balance;
+        let newBalance = wallet.balance;
         const notes: string[] = [];
 
-        // Receive POs arriving on or before the new day
         const stillInTransit = [];
         for (const po of factory.openPOs) {
           if (po.arrivesOnDay <= factory.day) {
@@ -379,12 +266,10 @@ export const handler = async (
         }
         factory.openPOs = stillInTransit;
 
-        // Deduct daily shop overhead (utilities / facility cost)
         const overheadPaid = Math.min(newBalance, factory.dailyOverhead);
         newBalance -= overheadPaid;
         factory.totalExpenses += overheadPaid;
 
-        // Evaluate missed SLA deadlines -> compliance chargebacks!
         const remainingContracts = [];
         for (const c of factory.activeContracts) {
           if (c.dueOnDay && factory.day > c.dueOnDay) {
@@ -403,8 +288,6 @@ export const handler = async (
           }
         }
         factory.activeContracts = remainingContracts;
-
-        // Refresh open customer contract board
         factory.availableContracts = generateContractBoard(factory.day);
 
         pushFactoryEvent(factory, {
@@ -413,20 +296,20 @@ export const handler = async (
           deltaCredits: overheadPaid > 0 ? -overheadPaid : undefined,
         });
 
-        const updated = await persistPlayerAndFactory(record, newBalance, factory);
+        const updated = await settleWalletDelta(wallet, newBalance, { factory });
         const summaryNotice =
           notes.length > 0
             ? `Day ${factory.day}: ${notes.join(' · ')} (overhead -${overheadPaid} cr).`
             : `Day ${factory.day} started — shop overhead -${overheadPaid} cr, fresh contracts posted.`;
-        return json(200, formatResponse(updated, factory, summaryNotice));
+        return jsonResponse(200, formatResponse(updated, factory, summaryNotice));
       }
 
-      return json(400, { error: `Unknown factory action: ${String(action)}` });
+      return jsonResponse(400, { error: `Unknown factory action: ${String(action)}` });
     }
 
-    return json(404, { error: `Unknown route: ${routeKey}` });
+    return jsonResponse(404, { error: `Unknown route: ${routeKey}` });
   } catch (err) {
     console.error('Factory API error:', err);
-    return json(500, { error: 'Internal server error processing Factory request.' });
+    return jsonResponse(500, { error: 'Internal server error processing Factory request.' });
   }
 };

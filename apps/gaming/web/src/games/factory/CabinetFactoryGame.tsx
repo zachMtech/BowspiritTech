@@ -14,88 +14,15 @@ import {
   ShoppingCart,
   Truck,
 } from 'lucide-react';
-import { useAuth } from '../auth/AuthContext';
+import type {
+  FactoryApiResponse,
+  MaterialId,
+  MaterialSpec,
+  QualityTier,
+} from '@bowspirit/shared/gaming';
+import type { GameModuleProps } from '../../types.js';
+import '../../styles/gaming.css';
 
-type MaterialId = 'american_particle_board' | 'vietnamese_plywood' | 'american_plywood';
-type QualityTier = 1 | 2 | 3;
-
-interface MaterialSpec {
-  id: MaterialId;
-  name: string;
-  vendor: string;
-  tier: QualityTier;
-  tierLabel: string;
-  unitCost: number;
-  leadTimeDays: number;
-  description: string;
-}
-
-interface PurchaseOrder {
-  poId: string;
-  materialId: MaterialId;
-  quantity: number;
-  totalCost: number;
-  orderedDay: number;
-  arrivesOnDay: number;
-}
-
-interface CustomerContract {
-  contractId: string;
-  customerName: string;
-  channelType: 'discount' | 'bigbox' | 'luxury';
-  minTier: QualityTier;
-  quantity: number;
-  unitPrice: number;
-  totalPayout: number;
-  chargebackPenalty: number;
-  leadTimeDays: number;
-  dueOnDay?: number;
-  acceptedOnDay?: number;
-}
-
-interface FactoryEvent {
-  id: string;
-  day: number;
-  type: string;
-  summary: string;
-  deltaCredits?: number;
-  timestamp: string;
-}
-
-interface FactoryState {
-  day: number;
-  dailyCapacity: number;
-  builtToday: number;
-  dailyOverhead: number;
-  rawInventory: Record<MaterialId, number>;
-  finishedInventory: Record<'tier1' | 'tier2' | 'tier3', number>;
-  openPOs: PurchaseOrder[];
-  availableContracts: CustomerContract[];
-  activeContracts: CustomerContract[];
-  contractsCompleted: number;
-  chargebacksCount: number;
-  totalRevenue: number;
-  totalExpenses: number;
-  events: FactoryEvent[];
-}
-
-interface FactoryApiResponse {
-  balance: number;
-  peakBalance: number;
-  outOfCredits: boolean;
-  lastRefillAt: string | null;
-  materials: MaterialSpec[];
-  factory: FactoryState;
-  notice: string | null;
-  error?: string;
-}
-
-interface CabinetFactoryGameProps {
-  onOpenAuth: (step: 'email' | 'signup' | 'signin') => void;
-  onSwitchToBlackjack?: () => void;
-}
-
-const GAME_API_URL = (import.meta.env.VITE_GAME_API_URL || '').replace(/\/+$/, '');
 const ORDER_QTYS = [1, 3, 5, 10];
 
 function tierKey(tier: QualityTier): 'tier1' | 'tier2' | 'tier3' {
@@ -106,8 +33,10 @@ function materialName(materials: MaterialSpec[], id: MaterialId): string {
   return materials.find((m) => m.id === id)?.name ?? id;
 }
 
-export function CabinetFactoryGame({ onOpenAuth, onSwitchToBlackjack }: CabinetFactoryGameProps) {
-  const { user, getIdToken } = useAuth();
+export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
+  const { user, apiBaseUrl, getIdToken, onOpenAuth } = session;
+  const apiUrl = apiBaseUrl.replace(/\/+$/, '');
+
   const [data, setData] = useState<FactoryApiResponse | null>(null);
   const [orderQty, setOrderQty] = useState<Record<MaterialId, number>>({
     american_particle_board: 3,
@@ -119,13 +48,13 @@ export function CabinetFactoryGame({ onOpenAuth, onSwitchToBlackjack }: CabinetF
   const [notice, setNotice] = useState<string | null>(null);
 
   const loadState = useCallback(async () => {
-    if (!user || !GAME_API_URL) return;
+    if (!user || !apiUrl) return;
     setBusy(true);
     setError(null);
     try {
       const token = await getIdToken();
       if (!token) return;
-      const res = await fetch(`${GAME_API_URL}/factory/state`, {
+      const res = await fetch(`${apiUrl}/factory/state`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const payload = (await res.json()) as FactoryApiResponse;
@@ -139,7 +68,7 @@ export function CabinetFactoryGame({ onOpenAuth, onSwitchToBlackjack }: CabinetF
     } finally {
       setBusy(false);
     }
-  }, [user, getIdToken]);
+  }, [user, apiUrl, getIdToken]);
 
   useEffect(() => {
     if (user) {
@@ -150,7 +79,7 @@ export function CabinetFactoryGame({ onOpenAuth, onSwitchToBlackjack }: CabinetF
   }, [user, loadState]);
 
   const sendAction = async (body: Record<string, unknown>) => {
-    if (!user || !GAME_API_URL) return;
+    if (!user || !apiUrl) return;
     setBusy(true);
     setError(null);
     try {
@@ -159,7 +88,7 @@ export function CabinetFactoryGame({ onOpenAuth, onSwitchToBlackjack }: CabinetF
         setError('Session expired — please sign in again.');
         return;
       }
-      const res = await fetch(`${GAME_API_URL}/factory/action`, {
+      const res = await fetch(`${apiUrl}/factory/action`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -238,8 +167,8 @@ export function CabinetFactoryGame({ onOpenAuth, onSwitchToBlackjack }: CabinetF
             <Lock size={15} />
             Sign In / Create Account to Open Plant
           </button>
-          {onSwitchToBlackjack && (
-            <button type="button" className="btn btn-secondary" onClick={onSwitchToBlackjack}>
+          {onSelectGame && (
+            <button type="button" className="btn btn-secondary" onClick={() => onSelectGame('blackjack')}>
               Play Free Blackjack Hand First
               <ArrowRight size={15} />
             </button>
@@ -272,12 +201,19 @@ export function CabinetFactoryGame({ onOpenAuth, onSwitchToBlackjack }: CabinetF
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {/* Top Command Bar */}
       <div className="factory-topbar">
         <div className="factory-kpis mono">
           <div className="factory-kpi">
             <span className="factory-kpi-label">SHARED CREDITS</span>
-            <strong style={{ color: 'var(--amber)', fontSize: '1.25rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <strong
+              style={{
+                color: 'var(--amber)',
+                fontSize: '1.25rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
               <Coins size={17} />
               {balance.toLocaleString()}
             </strong>
@@ -367,9 +303,7 @@ export function CabinetFactoryGame({ onOpenAuth, onSwitchToBlackjack }: CabinetF
         </div>
       )}
 
-      {/* 3-Column Operations Grid */}
       <div className="factory-grid">
-        {/* Column 1: Vendor Procurement */}
         <div className="card" style={{ gap: 14 }}>
           <div className="card-top">
             <span className="badge badge-cyan mono">
@@ -400,7 +334,15 @@ export function CabinetFactoryGame({ onOpenAuth, onSwitchToBlackjack }: CabinetF
                   <p className="card-summary" style={{ fontSize: '0.8rem', margin: '2px 0 6px' }}>
                     {mat.description}
                   </p>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                    }}
+                  >
                     <div style={{ display: 'flex', gap: 4 }}>
                       {ORDER_QTYS.map((n) => (
                         <button
@@ -429,7 +371,6 @@ export function CabinetFactoryGame({ onOpenAuth, onSwitchToBlackjack }: CabinetF
             })}
           </div>
 
-          {/* Open In-Transit POs */}
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
             <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-subtle)', marginBottom: 8 }}>
               <Truck size={12} style={{ verticalAlign: '-2px', marginRight: 5 }} />
@@ -456,7 +397,6 @@ export function CabinetFactoryGame({ onOpenAuth, onSwitchToBlackjack }: CabinetF
           </div>
         </div>
 
-        {/* Column 2: Warehouse & Shop Floor Production */}
         <div className="card" style={{ gap: 14 }}>
           <div className="card-top">
             <span className="badge badge-amber mono">
@@ -547,7 +487,6 @@ export function CabinetFactoryGame({ onOpenAuth, onSwitchToBlackjack }: CabinetF
           </div>
         </div>
 
-        {/* Column 3: Customer Contracts & Shipping */}
         <div className="card" style={{ gap: 14 }}>
           <div className="card-top">
             <span className="badge badge-green mono">
@@ -559,7 +498,6 @@ export function CabinetFactoryGame({ onOpenAuth, onSwitchToBlackjack }: CabinetF
             </span>
           </div>
 
-          {/* Active Contracts */}
           <div>
             <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-subtle)', marginBottom: 8 }}>
               ACTIVE CONTRACTS TO FULFILL
@@ -622,7 +560,6 @@ export function CabinetFactoryGame({ onOpenAuth, onSwitchToBlackjack }: CabinetF
             )}
           </div>
 
-          {/* Open Order Board */}
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
             <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-subtle)', marginBottom: 8 }}>
               OPEN CUSTOMER ORDER BOARD (REFRESHES DAILY)
@@ -663,7 +600,6 @@ export function CabinetFactoryGame({ onOpenAuth, onSwitchToBlackjack }: CabinetF
         </div>
       </div>
 
-      {/* Live ERP / WMS Event Feed */}
       <div className="card" style={{ gap: 10 }}>
         <div className="card-top">
           <span className="badge badge-cyan mono">Live ERP / WMS Transaction Ledger</span>
@@ -680,9 +616,7 @@ export function CabinetFactoryGame({ onOpenAuth, onSwitchToBlackjack }: CabinetF
                   <strong style={{ color: 'var(--accent)', fontSize: '0.76rem' }}>{evt.type}</strong>
                 </div>
                 {typeof evt.deltaCredits === 'number' && (
-                  <span
-                    className={`badge ${evt.deltaCredits >= 0 ? 'badge-green' : 'badge-amber'}`}
-                  >
+                  <span className={`badge ${evt.deltaCredits >= 0 ? 'badge-green' : 'badge-amber'}`}>
                     {evt.deltaCredits >= 0 ? '+' : ''}
                     {evt.deltaCredits.toLocaleString()} cr
                   </span>

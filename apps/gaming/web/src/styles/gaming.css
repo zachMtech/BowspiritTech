@@ -1,0 +1,331 @@
+/* Bowspirit Gaming Platform Styles (isolated from portfolio global.css) */
+
+/* Blackjack Table */
+.bj-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.8fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.bj-table {
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: var(--shadow);
+}
+
+.bj-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.86rem;
+}
+
+.bj-bankroll {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bj-bankroll strong {
+  font-size: 1.2rem;
+  color: var(--amber);
+}
+
+.bj-stats {
+  display: flex;
+  gap: 16px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.bj-felt {
+  background: radial-gradient(circle at top, #102a24 0%, #091716 70%, #061013 100%);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  border-radius: 14px;
+  padding: 22px;
+  min-height: 255px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.bj-empty {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.bj-hands {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.bj-seat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bj-seat-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: #cbd5e1;
+}
+
+.bj-card-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.bj-card {
+  width: 68px;
+  height: 96px;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.bj-card.bj-red {
+  color: #dc2626;
+}
+
+.bj-card.bj-black {
+  color: #0f172a;
+}
+
+.bj-card-back {
+  background: linear-gradient(135deg, #0b1629 0%, #0f2540 100%);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+}
+
+.bj-card-back img {
+  border-radius: 6px;
+  opacity: 0.9;
+}
+
+.bj-corner {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.05;
+  text-align: center;
+}
+
+.bj-corner-br {
+  top: auto;
+  left: auto;
+  bottom: 5px;
+  right: 6px;
+  transform: rotate(180deg);
+}
+
+.bj-center-pip {
+  font-size: 1.65rem;
+  line-height: 1;
+}
+
+.bj-status-banner {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.bj-status-banner.win {
+  background: rgba(52, 211, 153, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.5);
+  color: #6ee7b7;
+}
+
+.bj-status-banner.loss {
+  background: rgba(244, 63, 94, 0.15);
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  color: #fda4af;
+}
+
+.bj-status-banner.push {
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fcd34d;
+}
+
+.bj-status-banner.playing {
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+}
+
+.bj-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bj-chips,
+.bj-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bj-gate-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
+.bj-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.bj-leader-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.84rem;
+}
+
+.bj-leader-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+}
+
+/* Cabinet Factory Turn-Based Game */
+.factory-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+}
+
+.factory-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: center;
+}
+
+.factory-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.92rem;
+}
+
+.factory-kpi-label {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: var(--text-subtle);
+}
+
+.factory-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.factory-subcard {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.factory-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 0.76rem;
+}
+
+.factory-finished-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.factory-finished-tile {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.factory-finished-tile strong {
+  font-size: 1.3rem;
+  color: var(--text);
+}
+
+.factory-finished-tile small {
+  font-size: 0.68rem;
+  color: var(--text-subtle);
+}
+
+@media (max-width: 980px) {
+  .bj-layout,
+  .factory-grid {
+    grid-template-columns: 1fr;
+  }
+}
