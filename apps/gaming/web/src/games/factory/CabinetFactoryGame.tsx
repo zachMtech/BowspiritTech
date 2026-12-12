@@ -479,9 +479,9 @@ export function CabinetFactoryGame({ session, onSelectGame }: GameModuleProps) {
                   <div key={mat.id} className="factory-subcard">
                     <div className="card-top">
                       <div>
-                        <strong style={{ fontSize: '0.9rem' }}>{mat.name}</strong>
+                        <strong style={{ fontSize: '0.9rem' }}>Tier {mat.tier} Cabinets</strong>
                         <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
-                          Builds Tier {mat.tier} cabinets
+                          Uses {mat.name}
                         </div>
                       </div>
                       <span className="badge badge-cyan mono">{onHand} sheets</span>
