@@ -48,7 +48,7 @@ export function UnifiedLeaderboard({
 }: UnifiedLeaderboardProps) {
   const apiUrl = apiBaseUrl.replace(/\/+$/, '');
   const [leaders, setLeaders] = useState<LeaderboardEntry[]>([]);
-  const [expandedIdx, setExpandedIdx] = useState<number | null>(0);
+  const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {

@@ -36,10 +36,10 @@ export function HomePage({ onOpenAuth, onOpenFeedback }: HomePageProps) {
   return (
     <>
       <Hero onOpenAuth={onOpenAuth} />
+      <AboutMeSection onOpenAuth={onOpenAuth} />
       <Suspense fallback={null}>
         <LazyBlackjackTable session={gamingSession} standaloneSection />
       </Suspense>
-      <AboutMeSection onOpenAuth={onOpenAuth} />
 
       <section className="section" style={{ paddingTop: 24 }}>
         <div className="container">
