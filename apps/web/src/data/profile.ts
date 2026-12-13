@@ -34,7 +34,7 @@ export interface SkillGroup {
 export interface LabModule {
   id: string;
   phase: string;
-  status: 'Next Up' | 'Planned' | 'Stretch';
+  status: 'Live & Expanding' | 'Next Up' | 'Planned' | 'Stretch';
   title: string;
   domain: string;
   description: string;
@@ -255,7 +255,7 @@ export const LAB_MODULES: LabModule[] = [
   {
     id: 'erp-pipeline',
     phase: 'Phase 2',
-    status: 'Next Up',
+    status: 'Live & Expanding',
     title: 'Manufacturing & ERP Event-Driven Pipeline',
     domain: 'ERP / WMS Architecture',
     description:
@@ -265,28 +265,28 @@ export const LAB_MODULES: LabModule[] = [
     engineeringFocus: ['Outbox Pattern', 'Idempotent Consumers', 'Correlation IDs', 'Poison-Pill Recovery'],
   },
   {
-    id: 'fintech-ledger',
+    id: 'transactional-ledger',
     phase: 'Phase 3',
     status: 'Planned',
-    title: 'FinTech Double-Entry Ledger & Settlement Sandbox',
-    domain: 'FinTech Backend Engineering',
+    title: 'Transactional Ledger & Idempotent Order Processing',
+    domain: 'Distributed Systems & Relational Data',
     description:
-      'An append-only double-entry accounting ledger and simulated payment lifecycle (Authorize → Capture → Settle → Refund) built to demonstrate strict relational ACID guarantees, idempotency keys, and scheduled reconciliation.',
-    flowSteps: ['Idempotent API', 'SQS FIFO', 'RDS Postgres (ACID)', 'Immutable Ledger', 'S3 Reconciliation'],
+      'An append-only audit ledger and multi-step order/billing workflow (Reserve → Confirm → Settle → Reverse) built to demonstrate strict relational ACID guarantees, idempotency keys, concurrency safety, and scheduled reconciliation.',
+    flowSteps: ['Idempotent API', 'SQS FIFO', 'RDS Postgres (ACID)', 'Immutable Audit Log', 'S3 Reconciliation'],
     awsServices: ['VPC Subnets', 'RDS PostgreSQL', 'SQS FIFO', 'Secrets Manager', 'EventBridge Scheduler', 'S3'],
-    engineeringFocus: ['Debits == Credits Invariant', 'Row-Level Locking', 'Network Retry Safety', 'Audit Trail'],
+    engineeringFocus: ['ACID Transactions', 'Row-Level Locking', 'Network Retry Safety', 'Audit Trail'],
   },
   {
-    id: 'arcade-lab',
+    id: 'ai-ops-lab',
     phase: 'Phase 4',
-    status: 'Stretch',
-    title: 'The Arcade — Custom Flappy Bird & Global Leaderboard',
-    domain: 'Frontend Craft + Serverless State',
+    status: 'Planned',
+    title: 'AI-Assisted Architecture & Operations Lab',
+    domain: 'Serverless AI & Tooling',
     description:
-      'A custom-skinned HTML5 Canvas Flappy Bird game built purely for fun, paired with a real AWS global leaderboard using DynamoDB single-table design and Lambda-signed score tokens.',
-    flowSteps: ['Canvas Game Loop', 'Session Token', 'Lambda Verifier', 'DynamoDB GSI', 'Live Leaderboard'],
-    awsServices: ['DynamoDB (GSI)', 'Lambda', 'API Gateway', 'CloudFront'],
-    engineeringFocus: ['60fps Canvas Physics', 'Single-Table Design', 'Lightweight Anti-Cheat', 'Fun Factor'],
+      'An interactive architecture Q&A and operational assistant grounded on the live BowspiritTech repository and AWS telemetry—exploring retrieval, strict guardrails, and structured tool calling on serverless infrastructure.',
+    flowSteps: ['Cognito JWT API', 'Lambda Orchestrator', 'Amazon Bedrock', 'Grounded Context', 'CloudWatch Trace'],
+    awsServices: ['Amazon Bedrock', 'Lambda (TS)', 'API Gateway', 'S3', 'CloudWatch'],
+    engineeringFocus: ['Grounded Retrieval', 'Prompt Guardrails', 'Cost Controls', 'Structured Outputs'],
   },
 ];
 

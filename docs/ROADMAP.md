@@ -44,10 +44,10 @@ A phased plan designed to **ship live early** while progressively building real-
 - [x] **European Roulette & Punto Banco Baccarat** — Full server-side RNG engines, Vitest unit tests, lazy Vite chunks, and automatic Unified Leaderboard earnings tracking via `gameNet`
 - [x] Dedicated `https://gaming.bowspirittech.com` subdomain (wildcard `*.bowspirittech.com` ACM TLS + CloudFront alias + Cloudflare DNS-only CNAME)
 
-### Phase 3 — Observability, FinTech Ledger & Next Experiments 🚧 In Progress
+### Phase 3 — Observability, Transactional Ledger & AI Experiments 🚧 In Progress
 - [x] **CloudWatch Observability Stack (`BowspiritObservabilityStack`)** — Operational dashboard (`BowspiritTech-Operations`), Logs Insights error widget, and 6 Free-Tier M-of-N alarms (API 5xx/4xx, Lambda errors, P99 tail latency, DynamoDB throttles) wired to dedicated SNS ops topic
-- [ ] **FinTech Double-Entry Ledger Sandbox** — Immutable debits/credits, idempotency keys, reconciliation reports
-- [ ] **AI / Automation Experiment** — Optional Amazon Bedrock architecture assistant or workflow demo
+- [ ] **Transactional Ledger & Idempotent Order Processing** — Append-only audit log on RDS PostgreSQL, SQS FIFO deduplication, idempotency keys, and scheduled S3 reconciliation reports
+- [ ] **AI-Assisted Architecture & Operations Lab** — Serverless Amazon Bedrock Q&A and operational assistant grounded on repo & telemetry
 
 ---
 
