@@ -20,6 +20,9 @@ interface GamingHubProps {
   session: GamingSession;
   /** Optional initial game ID; omit to start on the dedicated Gaming Lobby home */
   defaultGameId?: string | null;
+  /** Optional controlled game selection (synced with router query params by host app) */
+  selectedGameId?: string | null;
+  onGameChange?: (gameId: string | null) => void;
 }
 
 function readInitialGameFromUrl(fallback: string | null): string | null {
@@ -43,10 +46,17 @@ function statusBadgeClass(tone: GameRegistryEntry['statusTone']): string {
   return 'badge-cyan';
 }
 
-export function GamingHub({ session, defaultGameId = null }: GamingHubProps) {
-  const [activeId, setActiveId] = useState<string | null>(() =>
+export function GamingHub({
+  session,
+  defaultGameId = null,
+  selectedGameId,
+  onGameChange,
+}: GamingHubProps) {
+  const isControlled = selectedGameId !== undefined;
+  const [internalId, setInternalId] = useState<string | null>(() =>
     readInitialGameFromUrl(defaultGameId),
   );
+  const activeId = isControlled ? selectedGameId : internalId;
   const [leaderboardKey, setLeaderboardKey] = useState(0);
   const [walletSummary, setWalletSummary] = useState<{
     balance: number;
@@ -89,18 +99,25 @@ export function GamingHub({ session, defaultGameId = null }: GamingHubProps) {
     void loadWalletSummary();
   }, [loadWalletSummary, leaderboardKey]);
 
-  const selectGame = useCallback((nextId: string | null) => {
-    setActiveId(nextId);
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      if (nextId) {
-        url.searchParams.set('game', nextId);
-      } else {
-        url.searchParams.delete('game');
+  const selectGame = useCallback(
+    (nextId: string | null) => {
+      if (onGameChange) {
+        onGameChange(nextId);
+        return;
       }
-      window.history.replaceState({}, '', url.toString());
-    }
-  }, []);
+      setInternalId(nextId);
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        if (nextId) {
+          url.searchParams.set('game', nextId);
+        } else {
+          url.searchParams.delete('game');
+        }
+        window.history.replaceState({}, '', url.toString());
+      }
+    },
+    [onGameChange],
+  );
 
   const handleWalletChanged = useCallback(() => {
     setLeaderboardKey((k) => k + 1);

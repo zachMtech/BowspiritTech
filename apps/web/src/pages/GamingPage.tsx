@@ -1,12 +1,12 @@
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense, useCallback, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { GamingSession } from '@bowspirit/gaming-web';
 import { useAuth } from '../auth/AuthContext';
+import type { FeedbackCategory } from '../components/FeedbackModal';
 
 const LazyGamingHub = lazy(() =>
   import('@bowspirit/gaming-web').then((m) => ({ default: m.GamingHub })),
 );
-
-import type { FeedbackCategory } from '../components/FeedbackModal';
 
 interface GamingPageProps {
   onOpenAuth: (step: 'email' | 'signup' | 'signin') => void;
@@ -17,6 +17,19 @@ const GAME_API_URL = (import.meta.env.VITE_GAME_API_URL || '').replace(/\/+$/, '
 
 export function GamingPage({ onOpenAuth, onOpenFeedback }: GamingPageProps) {
   const { user, getIdToken } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedGameId = searchParams.get('game');
+
+  const handleGameChange = useCallback(
+    (gameId: string | null) => {
+      if (gameId) {
+        setSearchParams({ game: gameId });
+      } else {
+        setSearchParams({});
+      }
+    },
+    [setSearchParams],
+  );
 
   const session: GamingSession = useMemo(
     () => ({
@@ -41,7 +54,11 @@ export function GamingPage({ onOpenAuth, onOpenFeedback }: GamingPageProps) {
         </section>
       }
     >
-      <LazyGamingHub session={session} />
+      <LazyGamingHub
+        session={session}
+        selectedGameId={selectedGameId}
+        onGameChange={handleGameChange}
+      />
     </Suspense>
   );
 }

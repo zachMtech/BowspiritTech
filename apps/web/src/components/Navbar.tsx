@@ -1,5 +1,5 @@
-import { Github, Lock, Moon, Sun, Unlock } from 'lucide-react';
-import { Link, NavLink } from 'react-router-dom';
+import { ArrowLeft, Github, Lock, Moon, Sun, Unlock } from 'lucide-react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { PROFILE } from '../data/profile';
 
@@ -9,8 +9,21 @@ interface NavbarProps {
   onOpenAuth: (step: 'email' | 'signup' | 'signin') => void;
 }
 
+const isGamingSubdomain =
+  typeof window !== 'undefined' && window.location.hostname.startsWith('gaming.');
+
+const GAMING_NAV_ITEMS = [
+  { id: null, label: 'Game Lobby', mobileLabel: 'Lobby', to: '/' },
+  { id: 'factory', label: 'Cabinet Factory', mobileLabel: 'Factory', to: '/?game=factory' },
+  { id: 'blackjack', label: 'Blackjack', mobileLabel: 'Blackjack', to: '/?game=blackjack' },
+  { id: 'roulette', label: 'Roulette', mobileLabel: 'Roulette', to: '/?game=roulette' },
+  { id: 'baccarat', label: 'Baccarat', mobileLabel: 'Baccarat', to: '/?game=baccarat' },
+];
+
 export function Navbar({ theme, onToggleTheme, onOpenAuth }: NavbarProps) {
   const { user } = useAuth();
+  const { search } = useLocation();
+  const activeGame = new URLSearchParams(search).get('game');
 
   return (
     <header className="navbar">
@@ -23,50 +36,82 @@ export function Navbar({ theme, onToggleTheme, onOpenAuth }: NavbarProps) {
             width={34}
             height={34}
           />
-          <span>{PROFILE.brand}</span>
-          <span className="brand-tag mono">v0.2</span>
+          <span>{isGamingSubdomain ? 'Bowspirit Gaming' : PROFILE.brand}</span>
+          <span className="brand-tag mono">{isGamingSubdomain ? 'arcade' : 'v0.2'}</span>
         </Link>
 
-        <nav className="nav-links" aria-label="Primary">
-          <NavLink to="/" end className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
-            Overview
-          </NavLink>
-          <NavLink to="/gaming" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
-            Gaming
-          </NavLink>
-          <NavLink to="/systems" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
-            Flagship Systems
-          </NavLink>
-          <NavLink to="/skills" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
-            Skills
-          </NavLink>
-          <NavLink to="/experience" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
-            Experience
-          </NavLink>
-          <NavLink to="/labs" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
-            Dive Deeper
-          </NavLink>
-          <NavLink to="/architecture" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
-            AWS Stack
-          </NavLink>
-        </nav>
+        {isGamingSubdomain ? (
+          <nav className="nav-links" aria-label="Gaming navigation">
+            {GAMING_NAV_ITEMS.map((item) => (
+              <Link
+                key={item.label}
+                to={item.to}
+                className={activeGame === item.id ? 'nav-active' : undefined}
+              >
+                {item.label}
+              </Link>
+            ))}
+            <a
+              href={`https://${PROFILE.domain}/`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--accent)' }}
+            >
+              <ArrowLeft size={13} />
+              Portfolio
+            </a>
+          </nav>
+        ) : (
+          <nav className="nav-links" aria-label="Primary">
+            <NavLink to="/" end className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
+              Overview
+            </NavLink>
+            <NavLink to="/gaming" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
+              Gaming
+            </NavLink>
+            <NavLink to="/systems" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
+              Flagship Systems
+            </NavLink>
+            <NavLink to="/skills" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
+              Skills
+            </NavLink>
+            <NavLink to="/experience" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
+              Experience
+            </NavLink>
+            <NavLink to="/labs" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
+              Dive Deeper
+            </NavLink>
+            <NavLink to="/architecture" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
+              AWS Stack
+            </NavLink>
+          </nav>
+        )}
 
         <div className="nav-actions">
           {user ? (
-            <Link
-              to="/labs"
-              className="nav-auth-pill mono unlocked"
-              title={`Signed in as ${user.email}`}
-            >
-              <Unlock size={13} />
-              <span>Unlocked</span>
-            </Link>
+            isGamingSubdomain ? (
+              <a
+                href={`https://${PROFILE.domain}/labs`}
+                className="nav-auth-pill mono unlocked"
+                title={`Signed in as ${user.email}`}
+              >
+                <Unlock size={13} />
+                <span>{user.name.split(' ')[0]}</span>
+              </a>
+            ) : (
+              <Link
+                to="/labs"
+                className="nav-auth-pill mono unlocked"
+                title={`Signed in as ${user.email}`}
+              >
+                <Unlock size={13} />
+                <span>Unlocked</span>
+              </Link>
+            )
           ) : (
             <button
               type="button"
               onClick={() => onOpenAuth('email')}
               className="nav-auth-pill mono"
-              title="Sign in or create an account to unlock the Insider Lab"
+              title="Sign in or create an account to save credits and unlock the Insider Lab"
             >
               <Lock size={13} />
               <span>Sign In</span>
@@ -95,29 +140,46 @@ export function Navbar({ theme, onToggleTheme, onOpenAuth }: NavbarProps) {
       </div>
 
       {/* Compact mobile navigation bar */}
-      <nav className="mobile-nav mono" aria-label="Mobile navigation">
-        <NavLink to="/" end className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
-          Overview
-        </NavLink>
-        <NavLink to="/gaming" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
-          Gaming
-        </NavLink>
-        <NavLink to="/systems" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
-          Systems
-        </NavLink>
-        <NavLink to="/skills" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
-          Skills
-        </NavLink>
-        <NavLink to="/experience" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
-          Experience
-        </NavLink>
-        <NavLink to="/labs" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
-          Dive Deeper
-        </NavLink>
-        <NavLink to="/architecture" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
-          AWS
-        </NavLink>
-      </nav>
+      {isGamingSubdomain ? (
+        <nav className="mobile-nav mono" aria-label="Mobile gaming navigation">
+          {GAMING_NAV_ITEMS.map((item) => (
+            <Link
+              key={item.mobileLabel}
+              to={item.to}
+              className={activeGame === item.id ? 'nav-active' : undefined}
+            >
+              {item.mobileLabel}
+            </Link>
+          ))}
+          <a href={`https://${PROFILE.domain}/`} style={{ color: 'var(--accent)' }}>
+            ← Portfolio
+          </a>
+        </nav>
+      ) : (
+        <nav className="mobile-nav mono" aria-label="Mobile navigation">
+          <NavLink to="/" end className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
+            Overview
+          </NavLink>
+          <NavLink to="/gaming" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
+            Gaming
+          </NavLink>
+          <NavLink to="/systems" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
+            Systems
+          </NavLink>
+          <NavLink to="/skills" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
+            Skills
+          </NavLink>
+          <NavLink to="/experience" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
+            Experience
+          </NavLink>
+          <NavLink to="/labs" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
+            Dive Deeper
+          </NavLink>
+          <NavLink to="/architecture" className={({ isActive }) => (isActive ? 'nav-active' : undefined)}>
+            AWS
+          </NavLink>
+        </nav>
+      )}
     </header>
   );
 }
