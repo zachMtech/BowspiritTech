@@ -112,7 +112,9 @@ export function UnifiedLeaderboard({
         <div className="lb-list">
           {leaders.map((entry, idx) => {
             const isOpen = expandedIdx === idx;
-            const sources: GameEarningsSource[] = entry.sources ?? [];
+            const sources: GameEarningsSource[] = [...(entry.sources ?? [])].sort(
+              (a, b) => b.netCredits - a.netCredits,
+            );
             const maxAbs = Math.max(1, ...sources.map((s) => Math.abs(s.netCredits)));
 
             return (

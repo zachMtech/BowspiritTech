@@ -23,7 +23,7 @@ describe('Unified Leaderboard Earnings Breakdown (buildPlayerEarningsSources)', 
     });
 
     expect(sources).toHaveLength(4);
-    // Sorted by absolute credit impact
+    // Sorted descending by signed net credits (highest profit first, biggest loss last)
     expect(sources[0]).toMatchObject({
       gameId: 'factory',
       label: 'Cabinet Factory',

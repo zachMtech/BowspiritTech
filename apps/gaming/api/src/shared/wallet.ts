@@ -261,8 +261,8 @@ export function buildPlayerEarningsSources(record: Partial<SharedWalletRecord>):
     });
   }
 
-  // Sort by highest absolute impact so top money-makers appear first
-  sources.sort((a, b) => Math.abs(b.netCredits) - Math.abs(a.netCredits));
+  // Sort descending by signed net credits (highest profit first, biggest loss last)
+  sources.sort((a, b) => b.netCredits - a.netCredits);
   return sources;
 }
 
