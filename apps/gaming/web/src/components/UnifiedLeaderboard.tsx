@@ -12,7 +12,12 @@ import {
   Sparkles,
   Trophy,
 } from 'lucide-react';
-import type { GameEarningsSource, LeaderboardEntry, UnifiedLeaderboardResponse } from '@bowspirit/shared/gaming';
+import {
+  STARTING_CREDITS,
+  type GameEarningsSource,
+  type LeaderboardEntry,
+  type UnifiedLeaderboardResponse,
+} from '@bowspirit/shared/gaming';
 import '../styles/gaming.css';
 
 interface UnifiedLeaderboardProps {
@@ -163,10 +168,22 @@ export function UnifiedLeaderboard({
 
                     {sources.length === 0 ? (
                       <div className="mono" style={{ fontSize: '0.76rem', color: 'var(--text-subtle)' }}>
-                        Starting grant (1,000 cr) — no settled games recorded yet.
+                        Starting grant (+{STARTING_CREDITS.toLocaleString()} cr) — no settled games recorded yet.
                       </div>
                     ) : (
                       <div className="lb-sources-stack">
+                        <div className="lb-source-row">
+                          <div className="lb-source-top mono">
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                              <Coins size={13} color="var(--amber)" />
+                              <strong style={{ color: 'var(--text)' }}>Starting Grant</strong>
+                              <span style={{ color: 'var(--text-subtle)' }}>· New account credits</span>
+                            </span>
+                            <strong style={{ color: 'var(--green)' }}>
+                              +{STARTING_CREDITS.toLocaleString()} cr
+                            </strong>
+                          </div>
+                        </div>
                         {sources.map((src) => {
                           const widthPct = Math.max(8, Math.round((Math.abs(src.netCredits) / maxAbs) * 100));
                           const isPositive = src.netCredits >= 0;

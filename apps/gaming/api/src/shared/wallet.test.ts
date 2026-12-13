@@ -46,6 +46,31 @@ describe('Unified Leaderboard Earnings Breakdown (buildPlayerEarningsSources)', 
     });
   });
 
+  it('includes priorRunsNet from previous Factory resets so ledger totals remain exact', () => {
+    const factory = createInitialFactoryState();
+    factory.totalRevenue = 2848;
+    factory.totalExpenses = 0;
+    factory.priorRunsNet = -1410;
+
+    const sources = buildPlayerEarningsSources({
+      balance: 5288,
+      handsPlayed: 21,
+      handsWon: 8,
+      blackjackNet: 1150,
+      refillCount: 2,
+      factory,
+      gameNet: {
+        baccarat: { label: 'Bowspirit Baccarat', netCredits: -500, detail: '7 hands' },
+        roulette: { label: 'Bowspirit Roulette', netCredits: 200, detail: '4 spins' },
+      },
+    });
+
+    const factorySrc = sources.find((s) => s.gameId === 'factory');
+    expect(factorySrc?.netCredits).toBe(1438);
+    const total = 1000 + sources.reduce((sum, s) => sum + s.netCredits, 0);
+    expect(total).toBe(5288);
+  });
+
   it('derives fallback Blackjack net cleanly for legacy players without blackjackNet persisted', () => {
     const sources = buildPlayerEarningsSources({
       balance: 1450,

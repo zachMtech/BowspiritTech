@@ -316,6 +316,7 @@ export function normalizeFactoryState(raw: Partial<FactoryState>): FactoryState 
     upgrades: Array.isArray(raw.upgrades) ? raw.upgrades : [],
     activeMarketEvent: raw.activeMarketEvent ?? MARKET_EVENTS.steady_market,
     yieldProgress: typeof raw.yieldProgress === 'number' ? raw.yieldProgress : 0,
+    priorRunsNet: typeof raw.priorRunsNet === 'number' ? raw.priorRunsNet : 0,
     totalPayrollPaid: typeof raw.totalPayrollPaid === 'number' ? raw.totalPayrollPaid : 0,
     dailyOverhead: typeof raw.dailyOverhead === 'number' ? raw.dailyOverhead : BASE_DAILY_OVERHEAD,
   };
@@ -464,6 +465,7 @@ export function createInitialFactoryState(): FactoryState {
     chargebacksCount: 0,
     totalRevenue: 0,
     totalExpenses: 0,
+    priorRunsNet: 0,
     totalPayrollPaid: 0,
     events: [
       {
@@ -935,6 +937,8 @@ export function applyFactoryAction(
     }
 
     const fresh = createInitialFactoryState();
+    const currentRunNet = factory.totalRevenue - factory.totalExpenses;
+    fresh.priorRunsNet = (factory.priorRunsNet ?? 0) + currentRunNet;
     return {
       ok: true,
       factory: fresh,

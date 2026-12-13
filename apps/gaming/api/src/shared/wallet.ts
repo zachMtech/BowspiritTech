@@ -210,7 +210,9 @@ export function buildPlayerEarningsSources(record: Partial<SharedWalletRecord>):
   let factoryNet = 0;
   if (record.factory && typeof record.factory === 'object') {
     const f = record.factory;
-    factoryNet = Number(f.totalRevenue ?? 0) - Number(f.totalExpenses ?? 0);
+    const currentRunNet = Number(f.totalRevenue ?? 0) - Number(f.totalExpenses ?? 0);
+    const archivedNet = Number(f.priorRunsNet ?? 0);
+    factoryNet = currentRunNet + archivedNet;
     const day = Number(f.day ?? 1);
     const shipped = Number(f.contractsCompleted ?? 0);
     const crewCount = Array.isArray(f.employees) ? f.employees.length : 1;

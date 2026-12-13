@@ -388,10 +388,12 @@ describe('Cabinet Factory engine', () => {
       expect(shipped.newBalance).toBe(balance + expectedBonusPayout);
     });
 
-    it('resets the factory back to Day 1 only when "reset" is confirmed, preserving shared balance', () => {
+    it('resets the factory back to Day 1 only when "reset" is confirmed, preserving shared balance and priorRunsNet', () => {
       const state = createInitialFactoryState();
       state.day = 9;
       state.contractsCompleted = 14;
+      state.totalRevenue = 400;
+      state.totalExpenses = 1810;
       state.upgrades = ['cut_optimizer', 'wms_scanners'];
 
       const rejected = applyFactoryAction(state, 2450, {
@@ -410,6 +412,9 @@ describe('Cabinet Factory engine', () => {
       expect(confirmed.newBalance).toBe(2450);
       expect(confirmed.factory.day).toBe(1);
       expect(confirmed.factory.contractsCompleted).toBe(0);
+      expect(confirmed.factory.totalRevenue).toBe(0);
+      expect(confirmed.factory.totalExpenses).toBe(0);
+      expect(confirmed.factory.priorRunsNet).toBe(-1410);
       expect(confirmed.factory.upgrades).toEqual([]);
       expect(confirmed.factory.employees).toHaveLength(1);
       expect(confirmed.factory.employees[0].roleId).toBe('apprentice');

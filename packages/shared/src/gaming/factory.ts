@@ -136,6 +136,8 @@ export interface FactoryState {
   chargebacksCount: number;
   totalRevenue: number;
   totalExpenses: number;
+  /** Cumulative net P&L from prior factory runs before Reset Plant (keeps Unified Leaderboard math exact) */
+  priorRunsNet?: number;
   totalPayrollPaid: number;
   events: FactoryEvent[];
 }
