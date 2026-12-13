@@ -2,6 +2,14 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { AlertTriangle, Bug, CheckCircle2, Lock, Send, X } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import {
+  buildFeedbackDetails,
+  detectFeedbackArea,
+  FEEDBACK_AREAS,
+  formatPageContext,
+  type BugSeverity,
+  type FeedbackArea,
+} from '../lib/feedbackContext';
 
 export type FeedbackCategory = 'bug' | 'cabinet_factory' | 'blackjack' | 'feature' | 'contact';
 
@@ -15,12 +23,18 @@ interface FeedbackModalProps {
 const API_BASE = (import.meta.env.VITE_GAME_API_URL || '').replace(/\/+$/, '');
 
 const CATEGORIES: { value: FeedbackCategory; label: string }[] = [
-  { value: 'cabinet_factory', label: 'Cabinet Factory Beta' },
-  { value: 'bug', label: 'General Bug Report' },
+  { value: 'bug', label: 'Bug Report' },
+  { value: 'feature', label: 'Feature / Improvement Idea' },
+  { value: 'contact', label: 'General Feedback / Message' },
+  { value: 'cabinet_factory', label: 'Cabinet Factory (Beta)' },
   { value: 'blackjack', label: 'Blackjack' },
-  { value: 'feature', label: 'Feature Idea' },
-  { value: 'contact', label: 'Direct Message for Zach' },
 ];
+
+const SEVERITIES: BugSeverity[] = ['Low', 'Medium', 'High'];
+
+function isBugCategory(category: FeedbackCategory): boolean {
+  return category === 'bug' || category === 'cabinet_factory' || category === 'blackjack';
+}
 
 export function FeedbackModal({
   open,
@@ -29,9 +43,13 @@ export function FeedbackModal({
   onOpenAuth,
 }: FeedbackModalProps) {
   const { user, getIdToken } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const hostname = typeof window !== 'undefined' ? window.location.hostname : 'bowspirittech.com';
 
   const [category, setCategory] = useState<FeedbackCategory>(defaultCategory);
+  const [area, setArea] = useState<FeedbackArea>(() => detectFeedbackArea(hostname, pathname, search));
+  const [severity, setSeverity] = useState<BugSeverity>('Medium');
+  const [includeDiagnostics, setIncludeDiagnostics] = useState(true);
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -41,10 +59,13 @@ export function FeedbackModal({
   useEffect(() => {
     if (open) {
       setCategory(defaultCategory);
+      setArea(detectFeedbackArea(hostname, pathname, search));
+      setSeverity('Medium');
+      setIncludeDiagnostics(true);
       setError(null);
       setSubmittedMsg(null);
     }
-  }, [open, defaultCategory]);
+  }, [open, defaultCategory, hostname, pathname, search]);
 
   useEffect(() => {
     if (!open) return;
@@ -57,12 +78,20 @@ export function FeedbackModal({
 
   if (!open) return null;
 
+  const viewportLabel =
+    typeof window !== 'undefined' ? `${window.innerWidth}x${window.innerHeight}` : 'unknown';
+  const currentTheme =
+    typeof document !== 'undefined'
+      ? document.documentElement.getAttribute('data-theme') || 'dark'
+      : 'dark';
+  const currentRouteLabel = `${pathname}${search}`;
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
 
     if (!user || !API_BASE) {
-      setError('Please sign in first to submit feedback.');
+      setError('Please sign in first to submit a report.');
       return;
     }
 
@@ -74,6 +103,19 @@ export function FeedbackModal({
         return;
       }
 
+      const formattedPage = formatPageContext(hostname, pathname, search, area);
+      const formattedDetails = buildFeedbackDetails({
+        details,
+        includeSeverity: isBugCategory(category),
+        severity,
+        includeDiagnostics,
+        diagnostics: {
+          viewport: viewportLabel,
+          theme: currentTheme,
+          userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+        },
+      });
+
       const res = await fetch(`${API_BASE}/feedback`, {
         method: 'POST',
         headers: {
@@ -83,8 +125,8 @@ export function FeedbackModal({
         body: JSON.stringify({
           category,
           title,
-          details,
-          page: pathname,
+          details: formattedDetails,
+          page: formattedPage,
         }),
       });
 
@@ -94,7 +136,7 @@ export function FeedbackModal({
         return;
       }
 
-      setSubmittedMsg(payload.message || 'Feedback received — thanks!');
+      setSubmittedMsg(payload.message || 'Report received — thanks!');
       setTitle('');
       setDetails('');
     } catch {
@@ -116,7 +158,7 @@ export function FeedbackModal({
         <button
           type="button"
           className="modal-close"
-          aria-label="Close feedback dialog"
+          aria-label="Close bug report dialog"
           disabled={submitting}
           onClick={onClose}
         >
@@ -129,10 +171,10 @@ export function FeedbackModal({
               <Bug size={12} />
               Report a Bug / Send Feedback
             </span>
-            <h3 id="feedback-modal-title">Spot something weird or have an idea?</h3>
+            <h3 id="feedback-modal-title">Spot something broken or have an idea?</h3>
             <p className="card-summary" style={{ fontSize: '0.85rem', margin: 0 }}>
-              Reports save to DynamoDB and send an instant SNS email alert straight to Zach so bugs and game balance
-              ideas get fixed fast.
+              Report a glitch, broken link, layout issue, or feature idea anywhere on BowspiritTech. Submissions save
+              to DynamoDB and send an instant SNS email alert to Zach.
             </p>
           </div>
 
@@ -141,8 +183,8 @@ export function FeedbackModal({
               <div className="auth-banner auth-banner-info">
                 <Lock size={15} style={{ flexShrink: 0, marginTop: 2 }} />
                 <span>
-                  Sign in with a verified email to submit a report — keeps bots out and lets Zach reply directly to
-                  you.
+                  Sign in with a verified email to submit a report — keeps bots out and lets Zach follow up directly
+                  with you.
                 </span>
               </div>
               <button
@@ -189,32 +231,60 @@ export function FeedbackModal({
                 <span>
                   From: <strong>{user.name}</strong> ({user.email})
                 </span>
-                <span style={{ color: 'var(--text-subtle)' }}>{pathname}</span>
+                <span style={{ color: 'var(--text-subtle)' }}>{currentRouteLabel}</span>
               </div>
 
-              <label className="field">
-                <span>Category</span>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as FeedbackCategory)}
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: 10,
-                    border: '1px solid var(--border-strong)',
-                    background: 'var(--bg-elevated)',
-                    color: 'var(--text)',
-                    fontSize: '0.9rem',
-                    fontFamily: 'inherit',
-                  }}
-                >
-                  {CATEGORIES.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="form-row-2">
+                <label className="field">
+                  <span>Type</span>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as FeedbackCategory)}
+                    className="feedback-select"
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="field">
+                  <span>Where on the site?</span>
+                  <select
+                    value={area}
+                    onChange={(e) => setArea(e.target.value as FeedbackArea)}
+                    className="feedback-select"
+                  >
+                    {FEEDBACK_AREAS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {isBugCategory(category) && (
+                <div className="field">
+                  <span>Impact / Severity</span>
+                  <div className="severity-pills" role="radiogroup" aria-label="Bug severity">
+                    {SEVERITIES.map((level) => (
+                      <button
+                        key={level}
+                        type="button"
+                        role="radio"
+                        aria-checked={severity === level}
+                        className={`severity-pill mono ${severity === level ? 'is-active' : ''} severity-${level.toLowerCase()}`}
+                        onClick={() => setSeverity(level)}
+                      >
+                        {level}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <label className="field">
                 <span>Short Summary</span>
@@ -225,7 +295,7 @@ export function FeedbackModal({
                   maxLength={120}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Vietnamese Plywood button disabled on mobile"
+                  placeholder="e.g. Button overlaps on mobile, broken link, or unexpected error"
                 />
               </label>
 
@@ -234,23 +304,27 @@ export function FeedbackModal({
                 <textarea
                   required
                   minLength={10}
-                  maxLength={2000}
+                  maxLength={1800}
                   rows={4}
                   value={details}
                   onChange={(e) => setDetails(e.target.value)}
-                  placeholder="What happened, what you expected, or what feature you'd like to see..."
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: 10,
-                    border: '1px solid var(--border-strong)',
-                    background: 'var(--bg-elevated)',
-                    color: 'var(--text)',
-                    fontSize: '0.9rem',
-                    fontFamily: 'inherit',
-                    resize: 'vertical',
-                  }}
+                  placeholder="What happened, what you expected, and any steps to reproduce..."
+                  className="feedback-textarea"
                 />
+              </label>
+
+              <label className="feedback-context-toggle">
+                <input
+                  type="checkbox"
+                  checked={includeDiagnostics}
+                  onChange={(e) => setIncludeDiagnostics(e.target.checked)}
+                />
+                <span>
+                  Attach basic browser &amp; screen size context{' '}
+                  <span className="mono" style={{ color: 'var(--text-subtle)' }}>
+                    ({viewportLabel} · {currentTheme})
+                  </span>
+                </span>
               </label>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>

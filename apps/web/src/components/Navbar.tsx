@@ -1,4 +1,4 @@
-import { ArrowLeft, Github, Lock, Moon, Sun, Unlock } from 'lucide-react';
+import { ArrowLeft, Bug, Github, Lock, Moon, Sun, Unlock } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { PROFILE } from '../data/profile';
@@ -7,6 +7,7 @@ interface NavbarProps {
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
   onOpenAuth: (step: 'email' | 'signup' | 'signin') => void;
+  onOpenFeedback: () => void;
 }
 
 const isGamingSubdomain =
@@ -20,7 +21,7 @@ const GAMING_NAV_ITEMS = [
   { id: 'baccarat', label: 'Baccarat', mobileLabel: 'Baccarat', to: '/?game=baccarat' },
 ];
 
-export function Navbar({ theme, onToggleTheme, onOpenAuth }: NavbarProps) {
+export function Navbar({ theme, onToggleTheme, onOpenAuth, onOpenFeedback }: NavbarProps) {
   const { user } = useAuth();
   const { search } = useLocation();
   const activeGame = new URLSearchParams(search).get('game');
@@ -115,6 +116,17 @@ export function Navbar({ theme, onToggleTheme, onOpenAuth }: NavbarProps) {
             >
               <Lock size={13} />
               <span>Sign In</span>
+            </button>
+          )}
+          {user && (
+            <button
+              type="button"
+              onClick={onOpenFeedback}
+              className="icon-btn icon-btn-bug"
+              title="Report a bug or send feedback"
+              aria-label="Report a bug or send feedback"
+            >
+              <Bug size={17} />
             </button>
           )}
           <a

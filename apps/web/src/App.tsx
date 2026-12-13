@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Bug } from 'lucide-react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { AuthProvider } from './auth/AuthContext';
+import { AuthProvider, useAuth } from './auth/AuthContext';
 import { AuthModal } from './components/AuthModal';
 import { FeedbackModal, type FeedbackCategory } from './components/FeedbackModal';
 import { Footer } from './components/Footer';
@@ -43,6 +44,7 @@ function RouteMetadata() {
 }
 
 function AppShell() {
+  const { user } = useAuth();
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalStep, setAuthModalStep] = useState<'email' | 'signup' | 'signin'>('email');
@@ -74,6 +76,7 @@ function AppShell() {
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         onOpenAuth={openAuthModal}
+        onOpenFeedback={() => openFeedbackModal('bug')}
       />
       <main className="app-main">
         <Routes>
@@ -106,6 +109,18 @@ function AppShell() {
         onClose={() => setAuthModalOpen(false)}
         onAuthenticated={handleAuthenticated}
       />
+      {user && !feedbackOpen && (
+        <button
+          type="button"
+          className="floating-bug-btn mono"
+          onClick={() => openFeedbackModal('bug')}
+          title="Report a bug or send feedback"
+          aria-label="Report a bug or send feedback"
+        >
+          <Bug size={15} />
+          <span className="floating-bug-label">Report Bug</span>
+        </button>
+      )}
       <FeedbackModal
         open={feedbackOpen}
         defaultCategory={feedbackCategory}

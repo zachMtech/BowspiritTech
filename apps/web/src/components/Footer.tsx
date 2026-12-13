@@ -39,10 +39,12 @@ export function Footer({ onOpenAuth, onOpenFeedback }: FooterProps) {
               Direct Email
             </button>
           )}
-          <button type="button" className="link-btn mono" onClick={onOpenFeedback}>
-            <Bug size={12} />
-            Report Bug / Feedback
-          </button>
+          {user && (
+            <button type="button" className="link-btn mono" onClick={onOpenFeedback}>
+              <Bug size={12} />
+              Report Bug / Feedback
+            </button>
+          )}
           <a href={PROFILE.githubUrl} target="_blank" rel="noreferrer">
             GitHub
           </a>
